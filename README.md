@@ -28,7 +28,7 @@ When a board says **Done**, unplug it and plug in the next. Nothing to type per 
 ```bash
 git clone https://github.com/dotimothy/ModaFleet.git
 cd ModaFleet
-./setup.sh          # nmap, sshpass, a Python venv with Flask, and a check for sima-cli
+./setup.sh          # nmap, sshpass, a Python venv with Flask, and sima-cli if it is missing
 ./run.sh            # terminal dashboard + web dashboard on http://localhost:8080
 ```
 
@@ -40,8 +40,8 @@ To see it without any hardware first:
 
 ModaFleet asks for your sudo password when it starts: the network scan and the NetBoot TFTP server (UDP 69) need root.
 
-**Requirements:** Linux (tested on Ubuntu), Python 3.9+, [sima-cli](https://developer.sima.ai) (`setup.sh` offers to
-install it), and a wired interface on the boards' subnet (default `10.42.0.0/24`). The host serves the boot images, so a
+**Requirements:** Linux (tested on Ubuntu), Python 3.9+, [sima-cli](https://developer.sima.ai) (`setup.sh` installs it
+if it is missing), and a wired interface on the boards' subnet (default `10.42.0.0/24`). The host serves the boot images, so a
 gigabit link to the switch matters: the dashboard shows how much of it is in use.
 
 ## What It Does

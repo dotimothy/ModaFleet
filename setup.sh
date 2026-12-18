@@ -10,7 +10,7 @@ warn() { printf '\033[1;33m  !\033[0m %s\n' "$*"; }
 
 say "System tools (nmap for the network scan, sshpass + ssh to log in to the boards)"
 missing=()
-for t in nmap sshpass ssh python3; do command -v "$t" >/dev/null || missing+=("$t"); done
+for t in nmap sshpass ssh python3 curl; do command -v "$t" >/dev/null || missing+=("$t"); done
 python3 -c 'import venv, ensurepip' 2>/dev/null || missing+=(python3-venv)
 if ((${#missing[@]})); then
   pkgs=()
@@ -30,7 +30,7 @@ say "Python virtual environment (.venv) with Flask for the web dashboard"
 .venv/bin/pip install -q -r requirements.txt
 ok "$(.venv/bin/python -c 'import flask; print("Flask", flask.__version__)')"
 
-say "sima-cli (does the actual NetBoot + flash)"
+say "sima-cli (does the actual NetBoot + flash; installed if missing)"
 sima=""
 for c in "$(command -v sima-cli || true)" "$HOME/.sima-cli/.venv/bin/sima-cli"; do
   [ -n "$c" ] && [ -x "$c" ] && { sima="$c"; break; }
@@ -38,12 +38,13 @@ done
 if [ -n "$sima" ]; then
   ok "found $sima"
 else
-  warn "sima-cli is not installed. ModaFleet needs it to flash boards (the demo works without it)."
-  read -r -p "    Install it now with SiMa.ai's installer? [y/N] " yn
-  if [[ "${yn,,}" == y* ]]; then
-    curl -fsSL https://artifacts.neat.sima.ai/sima-cli/linux-mac.sh | bash
+  say "sima-cli is not installed - installing it with SiMa.ai's installer"
+  curl -fsSL https://artifacts.neat.sima.ai/sima-cli/linux-mac.sh | bash
+  if [ -x "$HOME/.sima-cli/.venv/bin/sima-cli" ] || command -v sima-cli >/dev/null; then
+    ok "sima-cli installed"
   else
-    warn "Later: curl -fsSL https://artifacts.neat.sima.ai/sima-cli/linux-mac.sh | bash"
+    warn "sima-cli did not install. Try again: curl -fsSL https://artifacts.neat.sima.ai/sima-cli/linux-mac.sh | bash"
+    exit 1
   fi
 fi
 
