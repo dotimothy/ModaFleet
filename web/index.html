@@ -247,6 +247,7 @@
   .pane .fs:hover{color:var(--accent);border-color:var(--accent)}
   .pane .fs svg{width:13px;height:13px}
   .tab.shown{outline:2px solid var(--accent);outline-offset:2px}
+
   /* ---------- overview ---------- */
   .ov-batch{padding:22px 24px 20px}
   .ovb-top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px}
@@ -366,6 +367,109 @@
   footer small{font-family:var(--mono);font-size:10.5px;color:var(--text3);letter-spacing:.04em;line-height:1.7}
   .offline{display:none;position:fixed;top:64px;left:0;right:0;z-index:70;text-align:center;padding:8px;font-family:var(--mono);
     font-size:12px;background:var(--danger);color:#fff}
+  /* ======================= phones ======================= */
+  .mnav,.msheet,.mscrim,.keybar{display:none}
+  @media (max-width:720px){
+    body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+    .wrap{padding-left:14px;padding-right:14px}
+    .topbar{height:54px}
+    .topbar .wrap{gap:8px}
+    .brand img{width:26px;height:26px}
+    .nav{gap:6px}
+    .nav .iconbtn,#chipNet{display:none}
+    .chip{padding:5px 9px;font-size:11px}
+    .mainnav{display:none}
+    .hero{padding:14px 0 0}
+    .hero .eyebrow{font-size:11px}
+    .hero h1{font-size:1.25rem;margin-top:.35rem}
+    .hero .lede{display:none}
+    .statstrip{display:grid!important;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px!important;padding-top:12px!important;border-top:0}
+    .stat{margin:0;padding:9px 10px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+    .stat .num{font-size:1.3rem}
+    .stat .lbl{font-size:10.5px;margin-top:4px}
+    .tabpage{margin-top:14px}
+    .window{border-radius:14px}
+    .window .bar{padding:9px 12px}
+    footer{display:none}
+    /* bottom tab bar */
+    .mnav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:80;
+      padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 88%,transparent);
+      backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--border2)}
+    .mnav button{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;padding:5px 0;
+      color:var(--text3);font:600 10.5px/1 inherit;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+    .mnav svg{width:22px;height:22px}
+    .mnav button.on{color:var(--accent)}
+    .mcnt{position:absolute;top:0;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:var(--accent);
+      color:var(--accent-ink);font:700 10px/16px var(--mono);text-align:center}
+    .mcnt:empty{display:none}
+    .mscrim{display:block;position:fixed;inset:0;z-index:84;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s}
+    .mscrim.open{opacity:1;pointer-events:auto}
+    .msheet{display:block;position:fixed;left:0;right:0;bottom:0;z-index:85;background:var(--bg2);border-top:1px solid var(--border2);
+      border-radius:18px 18px 0 0;padding:8px 10px calc(78px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+    .msheet.open{transform:none}
+    .msheet .grab{width:38px;height:4px;border-radius:4px;background:var(--border2);margin:2px auto 10px}
+    .msheet button{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;border-radius:12px;
+      padding:14px 14px;color:var(--text);font:600 15px inherit;font-family:inherit;cursor:pointer;text-align:left}
+    .msheet button:active,.msheet button.on{background:var(--surface)}
+    .msheet button.on{color:var(--accent)}
+    .msheet b{font:600 12px var(--mono);color:var(--text3)}
+    .msep{height:1px;background:var(--border);margin:6px 8px}
+    .toasts{left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));max-width:none}
+    /* overview */
+    .ov-batch{padding:16px}
+    .ovb-top{flex-direction:column;align-items:flex-start;gap:8px}
+    .ovb-right{text-align:left}
+    .pipe{grid-template-columns:repeat(2,1fr);gap:8px}
+    .stage{min-height:0;padding:10px}
+    .stage::after{display:none}
+    .ovgrid{gap:12px;margin-top:12px}
+    .arow{grid-template-columns:1fr auto;grid-template-areas:"ip st" "bar bar" "pct eta";gap:6px 10px;padding:12px 2px}
+    .arow>:nth-child(1){grid-area:ip} .arow>:nth-child(2){grid-area:st} .arow>:nth-child(3){grid-area:bar}
+    .arow>:nth-child(4){grid-area:pct} .arow>:nth-child(5){grid-area:eta;text-align:right}
+    /* tables become cards */
+    .tablewrap table,.histwrap table{min-width:0!important;width:100%}
+    .tablewrap thead,.histwrap thead{display:none}
+    #boards tr,#cards tr,#histBody tr:not(.day),#others tr{display:grid;gap:6px 12px;padding:13px 14px;border-bottom:1px solid var(--border)}
+    #boards td,#cards td,#histBody td,#others td{display:block;padding:0!important;border:0!important;min-width:0}
+    #boards tr{grid-template-columns:1fr auto;grid-template-areas:"bd st" "pg pg" "in in" "fw tm" "nt ac"}
+    #boards td:nth-child(1){grid-area:bd} #boards td:nth-child(2){grid-area:st} #boards td:nth-child(3){grid-area:pg}
+    #boards td:nth-child(4){grid-area:fw;font-size:12px} #boards td:nth-child(5){grid-area:tm;text-align:right}
+    #boards td:nth-child(6){grid-area:nt} #boards td:nth-child(7){grid-area:in} #boards td:nth-child(8){grid-area:ac;text-align:right}
+    #boards .pbar{width:100%} #boards .pbar > div{background-size:100% 100%} #boards .prow{width:100%}
+    #boards td.info{max-width:none!important;width:auto!important}
+    #boards .note{white-space:normal;max-width:none;overflow:visible}
+    .stage .sh b{margin-left:8px}
+    #cards tr{grid-template-columns:1fr auto;grid-template-areas:"ip bt" "mc bt" "fw fw"}
+    #cards td:nth-child(1){grid-area:ip} #cards td:nth-child(2){grid-area:mc;font-size:12px} #cards td:nth-child(3){grid-area:fw;font-size:12px}
+    #cards td:nth-child(4){grid-area:bt;align-self:center}
+    #histBody tr:not(.day){grid-template-columns:1fr auto;grid-template-areas:"ip dn" "fw fw" "mc tk" "cn cn"}
+    #histBody td:nth-child(1){grid-area:dn;text-align:right} #histBody td:nth-child(2){grid-area:ip;font-weight:600}
+    #histBody td:nth-child(3){grid-area:mc;color:var(--text3)} #histBody td:nth-child(4){grid-area:fw;font-size:12px}
+    #histBody td:nth-child(5),#histBody td:nth-child(7){display:none} #histBody td:nth-child(6){grid-area:tk;text-align:right}
+    #histBody td:nth-child(8){grid-area:cn} #histBody td:nth-child(8):empty{display:none}
+    #histBody tr.day td{padding:12px 14px!important}
+    #others tr{grid-template-columns:1fr auto}
+    #others td:nth-child(4){grid-column:1/-1}
+    .others summary{padding:12px 14px}
+    /* events */
+    .ev{grid-template-columns:56px 10px 1fr;padding:7px 12px;font-size:12.5px}
+    /* processes */
+    .sec-head{flex-direction:column;align-items:stretch;gap:10px}
+    #tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+    #tabs .tab{flex:none}
+    .sec-head .tools{display:flex;gap:8px;overflow-x:auto}
+    .sec-head .tools .btn{flex:none;padding:8px 12px;font-size:12.5px}
+    .panes{gap:12px}
+    .term{height:calc(100dvh - 330px);min-height:260px}
+    .panes.multi .term{height:300px}
+    .panes.solo .term{height:calc(100dvh - 300px);min-height:300px}
+    .keybar{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;border-top:1px solid var(--border);background:var(--surface2);scrollbar-width:none}
+    .keybar button{flex:none;min-width:42px;height:34px;padding:0 10px;border-radius:9px;border:1px solid var(--border2);background:var(--surface);
+      color:var(--text);font:600 12.5px var(--mono);-webkit-tap-highlight-color:transparent}
+    .keybar button:active,.keybar button.on{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+    .hint{font-size:11px}
+    .drawer{width:100vw}
+  }
 </style>
 </head>
 <body>
@@ -579,6 +683,26 @@
   </section>
 </main>
 
+
+<nav class="mnav" id="mnav" aria-label="Sections">
+  <button type="button" data-page="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/></svg><span>Overview</span><b class="mcnt" id="m_overview"></b></button>
+  <button type="button" data-page="boardsPage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg><span>Boards</span><b class="mcnt" id="m_boardsPage"></b></button>
+  <button type="button" data-page="processes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6M12 19h8"/></svg><span>Processes</span><b class="mcnt" id="m_processes"></b></button>
+  <button type="button" data-page="connect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Connect</span><b class="mcnt" id="m_connect"></b></button>
+  <button type="button" data-page="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span><b class="mcnt" id="m_more"></b></button>
+</nav>
+<div class="mscrim" id="mscrim"></div>
+<div class="msheet" id="msheet" role="dialog" aria-label="More">
+  <div class="grab"></div>
+  <button type="button" data-page="completed"><span>Completed</span><b id="m_completed"></b></button>
+  <button type="button" data-page="eventsPage"><span>Events</span><b id="m_events"></b></button>
+  <button type="button" data-page="network"><span>Network</span><b id="m_network"></b></button>
+  <div class="msep"></div>
+  <button type="button" data-act="settingsBtn"><span>Settings</span></button>
+  <button type="button" data-act="bellBtn"><span>Notifications</span><b id="m_bell"></b></button>
+  <button type="button" data-act="themeBtn"><span>Light / Dark Theme</span></button>
+  <button type="button" data-act="rebootBtn"><span>Restart Dashboard</span></button>
+</div>
 <footer>
   <div class="wrap">
     <small id="footLogs">Logs</small>
@@ -671,6 +795,7 @@ function openPane(id, ssh) {
   bar.ondblclick = (e) => { if (!e.target.closest("button")) paneFullscreen(win); };
   const box = el("div", "term");
   win.append(bar, box);
+  if (ssh) win.append(keyBar(() => panes.get(id)));
   const term = new Terminal({ fontFamily: '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace', fontSize: 13, scrollback: 10000,
     cursorBlink: true, theme: TERM_THEME });
   const fit = new FitAddon.FitAddon(); term.loadAddon(fit);
@@ -684,7 +809,13 @@ function openPane(id, ssh) {
     if (k === "c" && !ssh) { toast("info", "Ctrl+C Not Sent", "It Would Stop This Process. Select Text First to Copy."); return false; }
     return true;
   });
-  term.onData((d) => { if (!p.replay) sendKeys(p, d); });               // not while old output is replayed
+  term.onData((d) => {
+    if (p.replay) return;
+    if (p.ctrlNext && d.length === 1 && /[a-z@\[\]\\^_ ]/i.test(d)) {
+      d = String.fromCharCode(d.toUpperCase().charCodeAt(0) & 31); p.ctrlNext = false; const kb = win.querySelector(".keybar"); if (kb) kb.clearCtrl();
+    }
+    sendKeys(p, d);
+  });               // not while old output is replayed
   term.onResize(({ rows, cols }) => { if (ssh) fetch(`/api/jobs/${id}/size`, { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ rows, cols }) }).catch(() => {}); });
   panes.set(id, p); active = id;
@@ -693,11 +824,31 @@ function openPane(id, ssh) {
   p.ro = new ResizeObserver(() => fitPane(p)); p.ro.observe(box); fitPane(p);
   restartStream(); renderTabs();
 }
+const PHONE = matchMedia("(max-width:720px)");
+// keys a phone keyboard does not have, for SSH sessions (shown on phones only)
+function keyBar(getPane) {
+  const bar = el("div", "keybar"); let ctrl = false, ctrlBtn;
+  const KEYS = [["Esc", "\x1b"], ["Tab", "\t"], ["Ctrl", null], ["^C", "\x03"], ["^D", "\x04"], ["↑", "\x1b[A"], ["↓", "\x1b[B"],
+                ["←", "\x1b[D"], ["→", "\x1b[C"], ["|", "|"], ["/", "/"], ["-", "-"], ["~", "~"]];
+  for (const [label, seq] of KEYS) {
+    const b = el("button", null, label); b.type = "button";
+    b.onpointerdown = (e) => e.preventDefault();                 // keep the phone keyboard open
+    b.onclick = () => {
+      const p = getPane(); if (!p) return;
+      if (seq === null) { ctrl = !ctrl; b.classList.toggle("on", ctrl); p.ctrlNext = ctrl; return; }
+      sendKeys(p, seq); p.term.focus();
+    };
+    if (seq === null) ctrlBtn = b;
+    bar.append(b);
+  }
+  bar.clearCtrl = () => { ctrl = false; if (ctrlBtn) ctrlBtn.classList.remove("on"); };
+  return bar;
+}
 function fitPane(p) {
   if (!p.box.clientWidth) return;                                       // hidden tab
   const d = p.fit.proposeDimensions(); if (!d || !d.cols || !d.rows) return;
   // flash / TFTP output is laid out for 100+ columns: keep that width and scroll sideways in narrow panes
-  const cols = p.ssh ? d.cols : Math.max(d.cols, 104);
+  const cols = p.ssh || PHONE.matches ? d.cols : Math.max(d.cols, 104);
   if (cols !== p.term.cols || d.rows !== p.term.rows) p.term.resize(cols, d.rows);
 }
 async function sendKeys(p, d) {                                          // one request at a time keeps keys in order
@@ -877,6 +1028,9 @@ function render(s) {
   $("cBoards").textContent = s.devices.length || ""; $("cProc").textContent = s.jobs.filter(j => j.running).length || "";
   $("cEvents").textContent = s.event_seq || ""; $("cNet").textContent = s.net && s.net.tx_bps >= 1e6 ? rate(s.net.tx_bps) : "";
   lastJobs = s.jobs; renderTabs(); renderOverview(s);
+  $("m_boardsPage").textContent = $("cBoards").textContent; $("m_processes").textContent = $("cProc").textContent;
+  $("m_connect").textContent = $("cCards").textContent; $("m_completed").textContent = $("cDone").textContent;
+  $("m_events").textContent = $("cEvents").textContent; $("m_network").textContent = $("cNet").textContent;
   if (!autoOpened && s.jobs.length) openPane((s.jobs.find(j => j.running && !j.server) || s.jobs[s.jobs.length - 1]).id);
 }
 
@@ -1078,8 +1232,28 @@ function showPage(id) {
   }
   if (location.hash.slice(1) !== id) history.replaceState(null, "", "#" + id);
   panes.forEach(fitPane);
+  if (typeof syncMnav === "function") syncMnav();
   const mt = $("netMeter"); mt.style.backgroundSize = mt.parentElement.clientWidth + "px 100%";
 }
+// ---------- phone navigation: bottom tab bar + "More" sheet ----------
+const MORE = ["completed", "eventsPage", "network"];
+function syncMnav() {
+  const cur = PAGES.find(p => $(p).classList.contains("on"));
+  for (const b of document.querySelectorAll("#mnav button")) b.classList.toggle("on", b.dataset.page === cur || (b.dataset.page === "more" && MORE.includes(cur)));
+  for (const b of document.querySelectorAll("#msheet button[data-page]")) b.classList.toggle("on", b.dataset.page === cur);
+}
+function moreSheet(open) { $("msheet").classList.toggle("open", open); $("mscrim").classList.toggle("open", open); }
+$("mnav").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.page === "more") return moreSheet(!$("msheet").classList.contains("open"));
+  moreSheet(false); showPage(b.dataset.page); window.scrollTo({ top: 0 });
+};
+$("msheet").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  moreSheet(false);
+  if (b.dataset.page) { showPage(b.dataset.page); window.scrollTo({ top: 0 }); } else $(b.dataset.act).click();
+};
+$("mscrim").onclick = () => moreSheet(false);
 $("mainnav").onclick = (e) => { const b = e.target.closest("button"); if (b) showPage(b.dataset.page); };
 $("mainnav").onkeydown = (e) => {
   const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!step) return;
@@ -1090,8 +1264,11 @@ document.addEventListener("keydown", (e) => {   // 1-7 switch tabs, except while
   if (/^[1-7]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))
     showPage(PAGES[e.key - 1]);
 });
-window.addEventListener("hashchange", () => { if (PAGES.includes(location.hash.slice(1))) showPage(location.hash.slice(1)); });
+window.addEventListener("hashchange", () => { if (PAGES.includes(location.hash.slice(1))) { showPage(location.hash.slice(1)); window.scrollTo(0, 0); } });
 showPage(location.hash.slice(1));
+// the tab is in the URL hash: do not let the browser jump down to that section
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+window.scrollTo(0, 0); addEventListener("load", () => setTimeout(() => window.scrollTo(0, 0), 0));
 
 // ---------- completed boards ----------
 let histN = null;

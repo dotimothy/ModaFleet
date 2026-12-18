@@ -92,6 +92,10 @@ Open `http://<this-computer>:8080` from any machine on the network. Everything i
 | **Events** | Everything that happened, newest first |
 | **Network** | Host interface throughput over time (hover for exact values) and utilization of the link |
 
+**On a phone** the same dashboard switches to an app-style layout: a bottom tab bar (Overview, Boards, Processes, Connect,
+More), boards and history as cards, terminals sized to the screen, and a key row for SSH sessions (Esc, Tab, Ctrl, ^C,
+arrows) since phone keyboards lack them.
+
 The top bar has the TFTP server state, desktop notifications (a pop-up and a chime when a board completes or fails),
 restart, settings and light/dark theme. Settings are changed live and saved for the next start.
 
