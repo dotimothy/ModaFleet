@@ -14,6 +14,7 @@ When a board says **Done**, unplug it and plug in the next. Nothing to type per 
 
 - [Quick Start](#quick-start)
 - [What It Does](#what-it-does)
+- [What Sets ModaFleet Apart](#what-sets-modafleet-apart)
 - [The Web Dashboard](#the-web-dashboard)
 - [The Terminal Dashboard](#the-terminal-dashboard)
 - [Connect to a Board](#connect-to-a-board)
@@ -57,6 +58,23 @@ and runs it for every board that shows up:
 
 You can plug boards in and pull them out at any time. A finished board's row clears itself, and every completed board is
 recorded with its MAC, start and finish time, so you have a record of the batch.
+
+## What Sets ModaFleet Apart
+
+ModaFleet is built for one job: taking a pile of Modalix boards from 2.1.x to 3.0.1 on a bench, with as little human
+attention per board as possible. That focus shapes how it differs from general flashing or provisioning tools:
+
+| | ModaFleet |
+|---|---|
+| **Per-board effort** | None. Plugging a board in is the whole interaction: it is found, checked, queued, flashed and verified on its own, and the dashboard says when to unplug it. No IP to type, no command per board, no list of devices to maintain |
+| **Throughput** | Many boards at once (8 by default) from one shared TFTP server, with a hardened TFTP resend that keeps parallel NetBoot from silently truncating the 300 MB boot image |
+| **Knows when it is really done** | A board is only *Done* after it reboots and ModaFleet logs in again and reads 3.0.1 from `/etc/buildinfo`. "The flash command exited" is not treated as success |
+| **Hands off the wrong devices** | Only SiMa.ai MACs are considered, and only boards whose `/etc/buildinfo` says Modalix are touched. Boards already on 3.x are left alone, and boards too old for the conversion guide are flagged instead of flashed |
+| **Recovers by itself** | Failed flashes are retried automatically. A board that drops off the network mid-flash, or is left in NetBoot by an interrupted run, is picked up again when it comes back |
+| **Shows everything** | Live terminal and web dashboards with per-board progress, ETA, phase, link speed and host bandwidth, the full output of every process, desktop notifications, and a permanent log of every completed board (CSV) |
+| **Stays useful after the upgrade** | Any upgraded board can be opened in a full SSH terminal from the browser, with fullscreen |
+| **Built on the vendor's own path** | It runs SiMa.ai's documented NetBoot + autoflash steps from sima-cli, so the result is the same as the official guide, just orchestrated for a fleet |
+| **Easy to adopt** | `./setup.sh` installs everything (including sima-cli) and `./run.sh --demo` shows the whole flow without hardware or root |
 
 ## The Web Dashboard
 
