@@ -820,6 +820,12 @@ def patient_tftp_context(base):
     spinning, all retries are used up within milliseconds: one lost packet truncates that board's boot image
     (and it is still logged as "complete"). Here every resend gets its own full waiting time."""
     from tftpy import TftpTimeout
+    import tftpy.TftpContexts as contexts
+
+    # tftpy raises "Max duplicates reached" after 20 resends of one packet, and nothing catches it in the server
+    # loop: one board that is unplugged mid-transfer would stop the TFTP server for every board. The session
+    # already gives up after TFTP_RETRIES, so allow that many resends.
+    contexts.MAX_DUPS = max(getattr(contexts, "MAX_DUPS", 20), TFTP_RETRIES + 10)
 
     class PatientContext(base):
         last_resend = 0.0
@@ -1452,9 +1458,17 @@ class Manager:
         self.event("TFTP server process started (preparing images; press 's' to watch)")
 
     def _server_exit(self, job):
-        if not self.stop.is_set():
-            self.event(f"TFTP server process exited ({job.status()}) - no new flashes will start. "
-                       f"Press 's' to see why, 'r' to restart it.", "error")
+        if self.stop.is_set() or self.restarting:
+            return
+        now = time.time()
+        self.server_exits = [t for t in getattr(self, "server_exits", []) if now - t < 600] + [now]
+        if len(self.server_exits) <= 3:          # restart it on its own; give up if it keeps dying
+            self.event(f"TFTP server process exited ({job.status()}) - restarting it automatically in 3 s "
+                       f"(output: {os.path.basename(job.logpath)})", "warn")
+            threading.Timer(3, lambda: None if self.stop.is_set() else self.start_server()).start()
+            return
+        self.event(f"TFTP server process exited ({job.status()}) 4 times in 10 min - no new flashes will start. "
+                   f"Press 'T' to see why, 'R' to restart it.", "error")
 
     def server_state(self):
         if not self.shared:
