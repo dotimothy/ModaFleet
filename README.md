@@ -42,7 +42,8 @@ To see it without any hardware first:
 ModaFleet asks for your sudo password when it starts: the network scan and the NetBoot TFTP server (UDP 69) need root.
 
 **Requirements:** Linux (tested on Ubuntu), Python 3.9+, [sima-cli](https://developer.sima.ai) (`setup.sh` installs it
-if it is missing), and a wired interface on the boards' subnet (default `10.42.0.0/24`). The host serves the boot images, so a
+if it is missing), and one wired Ethernet port on the boards' subnet (default `10.42.0.0/24`), connected to a switch with the boards. Each board
+needs only its Ethernet cable: no serial or USB connection. The host serves the boot images, so a
 gigabit link to the switch matters: the dashboard shows how much of it is in use.
 
 ## What It Does
@@ -67,6 +68,7 @@ attention per board as possible. That focus shapes how it differs from general f
 | | ModaFleet |
 |---|---|
 | **Per-board effort** | None. Plugging a board in is the whole interaction: it is found, checked, queued, flashed and verified on its own, and the dashboard says when to unplug it. No IP to type, no command per board, no list of devices to maintain |
+| **One network port** | The host needs a single Ethernet port, connected to a switch with the boards. Everything goes over that one link: discovery, SSH, NetBoot over TFTP and the image copy. No serial console, USB cable or second NIC per board, and nothing to rewire between boards |
 | **Throughput** | Many boards at once (8 by default) from one shared TFTP server, with a hardened TFTP resend that keeps parallel NetBoot from silently truncating the 300 MB boot image |
 | **Knows when it is really done** | A board is only *Done* after it reboots and ModaFleet logs in again and reads 3.0.1 from `/etc/buildinfo`. "The flash command exited" is not treated as success |
 | **Hands off the wrong devices** | Only SiMa.ai MACs are considered, and only boards whose `/etc/buildinfo` says Modalix are touched. Boards already on 3.x are left alone, and boards too old for the conversion guide are flagged instead of flashed |
