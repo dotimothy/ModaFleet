@@ -2,7 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ModaFleet">
+<link rel="manifest" href="/assets/manifest.json">
+<link rel="apple-touch-icon" href="/assets/logo.svg">
 <title>ModaFleet · Modalix Platform Manager</title>
 <link rel="stylesheet" href="/assets/vendor/xterm.css">
 <script src="/assets/vendor/xterm.js"></script>
@@ -241,6 +248,12 @@
   .panes.solo{grid-template-columns:1fr}
   .panes.solo .term{height:calc(100vh - 290px);min-height:360px}
   .pane.off{display:none}
+  .pane.maxi{position:fixed;inset:0;z-index:95;border-radius:0;border:0;display:flex;flex-direction:column;background:#05070a;
+    padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+  .pane.maxi .term{flex:1;height:auto!important;min-height:0}
+  body.has-maxi{overflow:hidden}
+  .pane:-webkit-full-screen{border-radius:0;border:0;display:flex;flex-direction:column;background:#05070a}
+  .pane:-webkit-full-screen .term{flex:1;height:auto!important;min-height:0}
   .pane:fullscreen{border-radius:0;border:0;display:flex;flex-direction:column;background:#05070a}
   .pane:fullscreen .term{flex:1;height:auto!important;min-height:0}
   .pane .fs{width:28px;height:28px;border-radius:999px;display:grid;place-items:center;cursor:pointer;color:var(--text3);background:transparent;border:1px solid var(--border)}
@@ -377,6 +390,8 @@
     .brand img{width:26px;height:26px}
     .nav{gap:6px}
     .nav .iconbtn,#chipNet{display:none}
+    .nav #fsBtn{display:grid;width:34px;height:34px}
+    .standalone .nav #fsBtn{display:none}
     .chip{padding:5px 9px;font-size:11px}
     .mainnav{display:none}
     .hero{padding:14px 0 0}
@@ -455,7 +470,9 @@
     .ev{grid-template-columns:56px 10px 1fr;padding:7px 12px;font-size:12.5px}
     /* processes */
     .sec-head{flex-direction:column;align-items:stretch;gap:10px}
-    #tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+    #tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;min-width:0;max-width:100%}
+    .sec-head>*{min-width:0;max-width:100%}
+    main.wrap{overflow-x:clip}                    /* nothing may widen the page: the bottom bar would slide off screen */
     #tabs .tab{flex:none}
     .sec-head .tools{display:flex;gap:8px;overflow-x:auto}
     .sec-head .tools .btn{flex:none;padding:8px 12px;font-size:12.5px}
@@ -698,6 +715,7 @@
   <button type="button" data-page="eventsPage"><span>Events</span><b id="m_events"></b></button>
   <button type="button" data-page="network"><span>Network</span><b id="m_network"></b></button>
   <div class="msep"></div>
+  <button type="button" data-act="fsBtn" id="m_fsRow"><span id="m_fs">Fullscreen</span></button>
   <button type="button" data-act="settingsBtn"><span>Settings</span></button>
   <button type="button" data-act="bellBtn"><span>Notifications</span><b id="m_bell"></b></button>
   <button type="button" data-act="themeBtn"><span>Light / Dark Theme</span></button>
@@ -883,9 +901,14 @@ function layoutPanes() {
   requestAnimationFrame(() => panes.forEach(fitPane));
 }
 async function paneFullscreen(win) {
-  if (document.fullscreenElement === win) return document.exitFullscreen();
+  if (fsEl() === win) return fsExit();
+  if (!fsCan()) {                                  // iPhone: no fullscreen API - fill the window instead
+    win.classList.toggle("maxi"); document.body.classList.toggle("has-maxi", win.classList.contains("maxi"));
+    const p = [...panes.values()].find(x => x.win === win); if (p) { requestAnimationFrame(() => fitPane(p)); p.term.focus(); }
+    return;
+  }
   try {
-    await win.requestFullscreen();
+    await fsEnter(win);
     if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(["Escape"]).catch(() => {});   // Esc goes to vim etc.; hold Esc to leave
   } catch (e) { toast("error", "Fullscreen Not Available", "The Browser Refused Fullscreen Mode."); return; }
   const p = [...panes.values()].find(x => x.win === win); if (p) p.term.focus();
@@ -1060,16 +1083,39 @@ function openSettings(open) {
 $("settingsBtn").onclick = () => openSettings(true);
 
 // ---------- fullscreen ----------
+// Fullscreen, including Safari's prefixed API (iPad). iPhone Safari has none: there, "Add to Home Screen" opens
+// ModaFleet as a full-screen app (manifest + apple-mobile-web-app-capable).
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+const fsCan = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+function fsEnter(el) {
+  if (el.requestFullscreen) return el.requestFullscreen({ navigationUI: "hide" });
+  if (el.webkitRequestFullscreen) { el.webkitRequestFullscreen(); return Promise.resolve(); }
+  return Promise.reject(new Error("unsupported"));
+}
+function fsExit() { return document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen && document.webkitExitFullscreen(); }
+const STANDALONE = matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || navigator.standalone === true;
+document.documentElement.classList.toggle("standalone", STANDALONE);
 function toggleFullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen().catch(() => toast("error", "Fullscreen Not Available", "The Browser Refused Fullscreen Mode."));
+  if (fsEl()) return fsExit();
+  if (!fsCan()) {
+    return toast("info", "Fullscreen on iPhone", STANDALONE ? "ModaFleet Is Already Running Full Screen."
+      : "Tap Share, Then Add to Home Screen: ModaFleet Then Opens Full Screen, Like an App.");
+  }
+  fsEnter(document.documentElement).then(() => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("any").catch(() => {}); })
+    .catch(() => toast("error", "Fullscreen Not Available", "The Browser Refused Fullscreen Mode."));
 }
 $("fsBtn").onclick = toggleFullscreen;
-document.addEventListener("fullscreenchange", () => {
-  const on = !!document.fullscreenElement;
-  document.documentElement.classList.toggle("is-fs", on && document.fullscreenElement === document.documentElement);
+function onFsChange() {
+  const on = !!fsEl();
+  document.documentElement.classList.toggle("is-fs", on && fsEl() === document.documentElement);
   $("fsBtn").title = on ? "Exit Fullscreen (F / Esc)" : "Fullscreen (F)";
-});
+  $("m_fs").textContent = on ? "Exit Fullscreen" : fsCan() ? "Fullscreen" : "Fullscreen (Add to Home Screen)";
+  panes.forEach(fitPane);
+}
+document.addEventListener("fullscreenchange", onFsChange);
+document.addEventListener("webkitfullscreenchange", onFsChange);
+onFsChange();
+if (STANDALONE) $("m_fsRow").style.display = "none";
 document.addEventListener("keydown", (e) => {   // F toggles fullscreen, except while typing in a field
   if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey &&
       !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) { e.preventDefault(); toggleFullscreen(); }
