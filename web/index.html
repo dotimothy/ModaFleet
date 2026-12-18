@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ModaFleet · Modalix Platform Manager</title>
+<link rel="stylesheet" href="/assets/vendor/xterm.css">
+<script src="/assets/vendor/xterm.js"></script>
+<script src="/assets/vendor/addon-fit.js"></script>
+<link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+<script>
+  // apply the saved theme before first paint
+  (function(){ var t = localStorage.getItem("mbu-theme"); if (t) document.documentElement.dataset.theme = t; })();
+</script>
+<style>
+  /* Design tokens from Neat GenAI Studio (timothydo.me/neat-genai-studio). */
+  :root{
+    --bg:#07090d; --bg2:#0b0f16; --surface:#10161f; --surface2:#161f2b;
+    --border:#212c3b; --border2:#2c3a4d;
+    --text:#eef3f8; --text2:#aab6c4; --text3:#6c7a8a;
+    --accent:#15c9a8; --accent-ink:#052b24;
+    --s1:#16c8a6; --s2:#4bb54a; --s3:#a9c81c; --s4:#3a86ec; --s5:#f2801d;
+    --danger:#ef5b5b;
+    --spectrum:linear-gradient(90deg,var(--s1),var(--s2),var(--s3),var(--s4),var(--s5));
+    --shadow:0 24px 60px -20px rgba(0,0,0,.7);
+    --code-bg:#0b1018;
+    --sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    --mono:'JetBrains Mono',ui-monospace,'SF Mono','Cascadia Code',Menlo,Consolas,monospace;
+    --maxw:1380px;
+    color-scheme:dark;
+  }
+  :root[data-theme="light"]{
+    --bg:#eef2f7; --bg2:#e7edf4; --surface:#ffffff; --surface2:#f4f7fb;
+    --border:#d9e1ea; --border2:#c6d2df;
+    --text:#0c141d; --text2:#43566a; --text3:#7e8ea0;
+    --accent:#0a9c85; --accent-ink:#ffffff;
+    --s1:#0fae90; --s2:#3fa03f; --s3:#8aa711; --s4:#2f6fd6; --s5:#dd6f12;
+    --danger:#d23f3f;
+    --shadow:0 24px 60px -24px rgba(30,50,80,.28);
+    --code-bg:#0d1117;
+    color-scheme:light;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.5;
+       -webkit-font-smoothing:antialiased;overflow-x:hidden}
+  body::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;z-index:80;background:var(--spectrum)}
+  ::selection{background:color-mix(in srgb,var(--accent) 30%,transparent)}
+  .wrap{width:100%;max-width:var(--maxw);margin:0 auto;padding:0 clamp(16px,3vw,32px)}
+  button{font:inherit}
+
+  /* ---------- top bar ---------- */
+  .topbar{position:sticky;top:0;z-index:60;height:64px;background:color-mix(in srgb,var(--bg) 78%,transparent);
+    backdrop-filter:blur(14px);border-bottom:1px solid color-mix(in srgb,var(--border) 70%,transparent)}
+  .topbar .wrap{height:100%;display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .brand{display:flex;align-items:center;gap:11px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+  .brand img{width:32px;height:32px;filter:drop-shadow(0 2px 8px rgba(20,200,168,.35))}
+  .brand .sub{font-weight:500;color:var(--text3)}
+  .grad{background:var(--spectrum);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .nav{display:flex;align-items:center;gap:8px}
+  .chip{font-family:var(--mono);font-size:11.5px;letter-spacing:.03em;color:var(--text2);background:var(--surface);
+    border:1px solid var(--border);border-radius:999px;padding:6px 13px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--text3);flex:none}
+  .dot.ok{background:var(--s1);box-shadow:0 0 0 3px color-mix(in srgb,var(--s1) 25%,transparent)}
+  .dot.busy{background:var(--s5);animation:pulse 1.2s ease-in-out infinite}
+  .dot.bad{background:var(--danger)}
+  @keyframes pulse{50%{opacity:.35}}
+  .iconbtn{width:38px;height:38px;border-radius:999px;display:grid;place-items:center;cursor:pointer;color:var(--text2);
+    background:color-mix(in srgb,var(--surface) 80%,transparent);border:1px solid var(--border);transition:.15s ease}
+  .iconbtn:hover{color:var(--accent);border-color:var(--accent)}
+  .iconbtn svg{width:17px;height:17px}
+  .iconbtn .fs-exit{display:none}
+  .is-fs .iconbtn .fs-enter{display:none}
+  .is-fs .iconbtn .fs-exit{display:block}
+  @media (max-width:900px){ .brand .sub,.nav .hide-sm{display:none} }
+
+  /* ---------- type / hero ---------- */
+  .eyebrow{font-family:var(--mono);font-size:12.5px;letter-spacing:.06em;color:var(--accent);
+    font-weight:600;display:inline-flex;align-items:center;gap:10px}
+  .eyebrow::before{content:"";width:22px;height:2px;background:var(--spectrum);border-radius:2px;flex:none}
+  h1{font-size:clamp(2rem,4.4vw,3.2rem);line-height:1.02;letter-spacing:-.035em;font-weight:800;margin:.5rem 0 0}
+  h2{font-size:1.25rem;letter-spacing:-.02em;font-weight:800;margin:0}
+  .lede{font-size:1.05rem;color:var(--text2);max-width:70ch;margin:.9rem 0 0}
+  .hero{position:relative;padding:22px 0 4px}
+  .hero h1{font-size:clamp(1.5rem,2.6vw,2rem)}
+  .hero .lede{margin-top:.5rem;font-size:14.5px;max-width:none}
+  /* ---------- main tabs ---------- */
+  .mainnav{position:sticky;top:64px;z-index:40;display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;margin-top:18px;background:var(--bg);border-bottom:1px solid var(--border2)}
+  .mainnav button{flex:none;cursor:pointer;background:transparent;border:0;border-bottom:2px solid transparent;padding:12px 16px;
+    font:600 14px/1.2 inherit;font-family:inherit;color:var(--text2);white-space:nowrap}
+  .mainnav button:hover{color:var(--text)}
+  .mainnav button[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent)}
+  .mainnav .cnt{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--text3);margin-left:7px;font-variant-numeric:tabular-nums}
+  .tabpage{display:none;margin-top:20px}
+  .tabpage.on{display:block}
+  .bgglow{position:fixed;inset:0 0 auto 0;height:620px;z-index:-1;pointer-events:none;
+    background:radial-gradient(50% 70% at 15% 0%,color-mix(in srgb,var(--s1) 16%,transparent),transparent 70%),
+               radial-gradient(40% 60% at 90% 5%,color-mix(in srgb,var(--s4) 13%,transparent),transparent 70%)}
+  .statstrip{display:flex;flex-wrap:wrap;gap:18px 0;margin-top:1.8rem;border-top:1px solid var(--border);padding-top:1.2rem}
+  .stat{padding-right:26px;margin-right:26px;border-right:1px solid var(--border)}
+  .stat:last-child{border-right:none}
+  .stat .num{font-size:clamp(1.5rem,2.4vw,2rem);font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+  .stat .lbl{font-family:var(--mono);font-size:11.5px;letter-spacing:.04em;color:var(--text3);margin-top:7px}
+
+  /* ---------- windows ---------- */
+  .grid{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:18px;margin-top:26px}
+  @media (max-width:1100px){ .grid{grid-template-columns:1fr} }
+  .window{border-radius:16px;overflow:hidden;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);
+    display:flex;flex-direction:column;min-width:0}
+  .window .bar{display:flex;align-items:center;gap:7px;padding:10px 14px;border-bottom:1px solid var(--border);background:var(--surface2)}
+  .window .bar i{width:10px;height:10px;border-radius:50%;background:var(--border2);flex:none}
+  .window .bar .title{margin-left:8px;font-family:var(--mono);font-size:11px;color:var(--text3);letter-spacing:.04em;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+  .window .bar .right{display:flex;gap:8px;align-items:center}
+
+  /* ---------- boards table ---------- */
+  .tablewrap{overflow:auto;max-height:560px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{position:sticky;top:0;background:var(--surface);text-align:left;font-family:var(--mono);font-size:11px;letter-spacing:.04em;padding:12px 12px !important;color:var(--text3);font-weight:600;padding:12px 14px;border-bottom:1px solid var(--border);z-index:1}
+  td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+  .sub2{font-size:11px;margin-top:2px}
+  .evict{font-family:var(--mono);font-size:11.5px;color:var(--text3);background:transparent;border:1px solid var(--border2);
+    border-radius:999px;padding:4px 11px;cursor:pointer;transition:.15s ease;opacity:.55}
+  tr.row:hover .evict{opacity:1}
+  .evict.retry{opacity:1;color:var(--accent);border-color:var(--accent);margin-right:6px}
+  .evict:hover{color:var(--danger);border-color:var(--danger)}
+  tr.row{cursor:pointer;transition:background .15s ease}
+  tr.row:hover{background:var(--surface2)}
+  tr.row.sel{background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+  tr.row.gone td{opacity:.45}
+  .mono{font-family:var(--mono);font-size:12.5px}
+  .muted{color:var(--text3)}
+  td.info{width:100%;max-width:0}
+  td:not(.info){white-space:nowrap}
+  .note{color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .empty{padding:46px 20px;text-align:center;color:var(--text3)}
+  .empty b{display:block;color:var(--text2);font-size:15px;margin-bottom:4px}
+  .badge{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11.5px;letter-spacing:.02em;font-weight:600;padding:5px 10px;border-radius:999px;border:1px solid var(--border2);
+    color:var(--text2);white-space:nowrap}
+  .badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+  .b-done{color:var(--accent-ink);background:var(--accent);border-color:transparent;
+    box-shadow:0 6px 20px -6px color-mix(in srgb,var(--accent) 70%,transparent)}
+  .b-done::before{background:var(--accent-ink)}
+  .b-uptodate{color:var(--s2);border-color:color-mix(in srgb,var(--s2) 45%,transparent)}
+  .b-flashing{color:var(--s5);border-color:color-mix(in srgb,var(--s5) 50%,transparent)}
+  .b-flashing::before{animation:pulse 1s ease-in-out infinite}
+  .b-verifying{color:var(--s4);border-color:color-mix(in srgb,var(--s4) 50%,transparent)}
+  .b-verifying::before{animation:pulse 1.4s ease-in-out infinite}
+  .b-queued{color:var(--s1);border-style:dashed}
+  .b-failed,.b-in-netboot{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 55%,transparent)}
+  .b-warn{color:var(--s3);border-color:color-mix(in srgb,var(--s3) 50%,transparent)}
+  .b-dim{color:var(--text3)}
+  .progress{height:3px;border-radius:3px;margin-top:7px;background:var(--surface2);overflow:hidden;position:relative}
+  .progress::after{content:"";position:absolute;inset:0;width:40%;background:var(--spectrum);border-radius:3px;
+    animation:slide 1.6s ease-in-out infinite}
+  @keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+  .unplug{font-weight:700;color:var(--accent)}
+
+  /* ---------- events ---------- */
+  .events{overflow:auto;max-height:70vh;padding:6px 0;font-size:13px}
+  .ev{display:grid;grid-template-columns:64px 12px 1fr;gap:10px;padding:7px 16px;align-items:baseline}
+  .ev .t{font-family:var(--mono);font-size:11px;color:var(--text3)}
+  .ev .d{width:8px;height:8px;border-radius:50%;background:var(--border2);align-self:center}
+  .ev.done .d{background:var(--accent)} .ev.done .m{color:var(--text);font-weight:600}
+  .ev.error .d{background:var(--danger)} .ev.error .m{color:var(--danger)}
+  .ev.warn .d{background:var(--s3)}
+  .ev.flash .d{background:var(--s5)}
+  .ev.plug .d{background:var(--s1)}
+  .ev.unplug .d{background:var(--s4)} .ev.unplug .m{color:var(--s4)}
+  .ev .m{color:var(--text2);word-break:break-word}
+
+  /* ---------- processes ---------- */
+  .sec{margin-top:34px}
+  .sec-head{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+  .tab{cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--text2);background:var(--surface);border:1px solid var(--border);
+    border-radius:999px;padding:7px 14px;display:inline-flex;align-items:center;gap:8px;transition:.15s ease}
+  .tab:hover{color:var(--text);border-color:var(--border2)}
+  .tab.active{color:var(--accent-ink);background:var(--accent);border-color:transparent}
+  .tab.active .dot{background:var(--accent-ink);box-shadow:none;animation:none}
+  .term{background:#05070a;height:min(62vh,640px);overflow-x:auto;overflow-y:hidden}
+  .term .xterm{height:100%;padding:10px 4px 10px 14px}
+  .btn{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px;padding:9px 16px;border-radius:999px;cursor:pointer;
+    color:var(--accent-ink);background:var(--accent);border:1px solid transparent;
+    box-shadow:0 6px 20px -6px color-mix(in srgb,var(--accent) 60%,transparent);transition:transform .18s ease}
+  .btn:hover{transform:translateY(-1px)}
+  .btn.ghost{background:transparent;color:var(--text2);border-color:var(--border2);box-shadow:none}
+  .btn.ghost:hover{color:var(--accent);border-color:var(--accent)}
+  .btn.ghost.on{color:var(--accent);border-color:var(--accent)}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .hint{font-family:var(--mono);font-size:11px;color:var(--text3);letter-spacing:.03em;margin-top:10px}
+
+  /* ---------- network ---------- */
+  .netcard{margin-top:26px}
+  .netbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:26px;padding:20px 22px;align-items:center}
+  @media (max-width:900px){ .netbody{grid-template-columns:1fr} }
+  .netbig{font-size:clamp(2rem,4vw,2.8rem);font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+  .netbig small{font-size:.45em;font-weight:600;color:var(--text3);margin-left:6px;letter-spacing:0}
+  .meter{height:10px;border-radius:10px;background:var(--surface2);border:1px solid var(--border);overflow:hidden;margin-top:14px}
+  .meter > div{height:100%;width:0;background:var(--spectrum);background-repeat:no-repeat;border-radius:10px;
+    transition:width .6s ease}
+  .netmeta{display:flex;flex-wrap:wrap;gap:22px;margin-top:14px}
+  .netmeta .v{font-family:var(--mono);font-size:1.05rem;font-weight:600;font-variant-numeric:tabular-nums}
+  .netmeta .k{font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--text3);margin-top:3px}
+  .spark{width:100%;height:120px;display:block}
+  .spark .grid{stroke:var(--border);stroke-width:1;stroke-dasharray:3 4}
+  .axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;line-height:16px;color:var(--text3)}
+  .rate{font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums}
+  .ratebar{height:3px;border-radius:3px;background:var(--surface2);margin-top:5px;width:90px;overflow:hidden}
+  .ratebar > div{height:100%;background:var(--spectrum);background-size:90px 100%}
+  .link-ok{color:var(--s2)} .link-bad{color:var(--danger);font-weight:700}
+
+  #cards td:last-child{text-align:right}
+  .histwrap{max-height:70vh;overflow:auto}
+  .histwrap tr.day td{background:var(--surface2);font-weight:700;font-size:12.5px;padding-top:8px;padding-bottom:8px}
+  a.btn{text-decoration:none}
+
+  /* ---------- notifications ---------- */
+  .iconbtn.on{color:var(--accent);border-color:var(--accent)}
+  .iconbtn{position:relative}
+  .iconbtn .pip{position:absolute;top:6px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--accent);display:none}
+  .iconbtn.on .pip{display:block}
+  .pop{position:fixed;top:66px;right:18px;z-index:97;width:min(360px,calc(100vw - 36px));background:var(--surface);border:1px solid var(--border2);
+    border-radius:16px;box-shadow:var(--shadow);padding:16px 18px;display:none}
+  .pop.open{display:block;animation:tin .2s ease}
+  .pop h3{font-size:15px;margin:0 0 4px}
+  .pop .status{font-family:var(--mono);font-size:12px;margin:6px 0 10px;padding:8px 10px;border-radius:10px;background:var(--bg2);border:1px solid var(--border)}
+  .pop .status.ok{color:var(--accent)} .pop .status.warn{color:var(--warn,#f2801d)}
+  .pop .opt{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px dashed var(--border);font-size:13.5px}
+  .pop .opt:last-of-type{border-bottom:0}
+  .pop .btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .pop .btns .btn{padding:7px 13px;font-size:12.5px}
+  .pop .how{font-size:12px;color:var(--text3);margin-top:10px;line-height:1.5}
+  .pop .how code{font-family:var(--mono);font-size:11.5px;color:var(--text2)}
+
+  /* ---------- multi-process panes ---------- */
+  .tools{display:flex;gap:10px;flex-wrap:wrap}
+  .panes{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:16px}
+  @media (max-width:640px){ .panes{grid-template-columns:1fr} }
+  .panes.multi .term{height:340px}
+  /* one SSH session at a time, sized like a window; other open panes wait in the tab strip */
+  .panes.solo{grid-template-columns:1fr}
+  .panes.solo .term{height:calc(100vh - 290px);min-height:360px}
+  .pane.off{display:none}
+  .pane:fullscreen{border-radius:0;border:0;display:flex;flex-direction:column;background:#05070a}
+  .pane:fullscreen .term{flex:1;height:auto!important;min-height:0}
+  .pane .fs{width:28px;height:28px;border-radius:999px;display:grid;place-items:center;cursor:pointer;color:var(--text3);background:transparent;border:1px solid var(--border)}
+  .pane .fs:hover{color:var(--accent);border-color:var(--accent)}
+  .pane .fs svg{width:13px;height:13px}
+  .tab.shown{outline:2px solid var(--accent);outline-offset:2px}
+  /* ---------- overview ---------- */
+  .ov-batch{padding:22px 24px 20px}
+  .ovb-top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px}
+  .ov-k{font-family:var(--mono);font-size:11.5px;letter-spacing:.04em;color:var(--text3)}
+  .ovb-n{font-size:clamp(1.3rem,2.2vw,1.75rem);font-weight:800;letter-spacing:-.02em;margin-top:6px}
+  .ovb-right{text-align:right} .ovb-eta{font-family:var(--mono);font-size:15px;font-weight:600;margin-top:8px}
+  .ovb-bar{height:12px;border-radius:12px;background:var(--surface2);border:1px solid var(--border);overflow:hidden;margin-top:14px}
+  .ovb-bar > div{height:100%;width:0;background:var(--spectrum);border-radius:12px;transition:width .6s}
+  .pipe{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:18px}
+  .stage{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface2);min-height:96px;position:relative}
+  .stage:not(:last-child)::after{content:"›";position:absolute;right:-10px;top:12px;color:var(--text3);font-size:15px}
+  .stage .sh{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono);font-size:11px;color:var(--text3);letter-spacing:.04em}
+  .stage .sh b{font-size:20px;color:var(--text);font-family:inherit;letter-spacing:-.02em}
+  .stage.hot{border-color:color-mix(in srgb,var(--accent) 55%,var(--border))}
+  .stage.badst{border-color:color-mix(in srgb,var(--danger) 55%,var(--border))}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+  .bchip{font-family:var(--mono);font-size:11px;padding:3px 7px;border-radius:7px;background:var(--surface);border:1px solid var(--border);color:var(--text2);cursor:pointer;white-space:nowrap}
+  .bchip:hover{border-color:var(--accent);color:var(--text)}
+  .bchip i{font-style:normal;color:var(--accent);margin-left:5px}
+  .ovgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+  .ov-wide{grid-column:span 2}
+  @media (max-width:1100px){ .ovgrid{grid-template-columns:1fr} .ov-wide{grid-column:auto} .pipe{grid-template-columns:repeat(3,1fr)} }
+  .ov-body{padding:14px 16px}
+  .ov-link{font-family:var(--mono);font-size:11.5px;color:var(--accent);cursor:pointer;text-decoration:none}
+  .ov-net{display:flex;justify-content:space-between;align-items:baseline}
+  .ov-big{font-size:28px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .ov-unit{font-family:var(--mono);font-size:11.5px;color:var(--text3);margin-left:7px}
+  .ov-spark{width:100%;height:70px;margin-top:10px;display:block}
+  .ov-kv{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin-top:10px;font-size:12.5px}
+  .ov-kv span{color:var(--text3);font-family:var(--mono);font-size:11.5px} .ov-kv b{font-weight:600;font-family:var(--mono);font-size:12px;text-align:right}
+  .ov-setup{margin-top:0}
+  .arow{display:grid;grid-template-columns:120px 110px 1fr 46px 92px;gap:12px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--border);cursor:pointer;font-size:13px}
+  .arow:last-child{border-bottom:0} .arow:hover{background:var(--surface2)}
+  .arow .pbar{width:100%}
+  .arow .ph{color:var(--text2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ov-empty{color:var(--text3);font-size:13px;padding:14px 2px}
+  .ov-events .ev{padding:6px 0;grid-template-columns:58px 10px 1fr;font-size:12.5px}
+  .rrow{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;padding:6px 0;border-bottom:1px solid var(--border);color:var(--text2)}
+  .rrow:last-child{border-bottom:0}
+  .others{margin-top:16px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+  .others summary{cursor:pointer;padding:12px 16px;font-family:var(--mono);font-size:12.5px;color:var(--text2)}
+  .others[open] summary{border-bottom:1px solid var(--border)}
+  .others td{color:var(--text3)}
+  .pane.flash-in{animation:tin .35s cubic-bezier(.2,.7,.2,1)}
+  .pane .x{width:28px;height:28px;border-radius:999px;display:grid;place-items:center;cursor:pointer;color:var(--text3);
+    background:transparent;border:1px solid var(--border2);transition:.15s ease}
+  .pane .x:hover{color:var(--danger);border-color:var(--danger)}
+  .pane .x svg{width:13px;height:13px}
+  .pane .btn.ghost{padding:5px 12px;font-size:12px}
+  .pane-empty{border:1px dashed var(--border2);border-radius:16px;padding:40px 20px;text-align:center;color:var(--text3)}
+  .tab .n{font-size:10.5px;opacity:.7}
+
+  /* ---------- per-board progress ---------- */
+  .pbar{width:96px;height:8px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);overflow:hidden}
+  .pbar > div{height:100%;background:var(--spectrum);background-size:96px 100%;background-repeat:no-repeat;border-radius:8px;
+    transition:width .8s ease}
+  .pbar.bad > div{background:var(--danger)}
+  .pbar.live > div{animation:pglow 1.6s ease-in-out infinite}
+  @keyframes pglow{50%{filter:brightness(1.35)}}
+  .pct{font-family:var(--mono);font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;margin-left:8px}
+  .prow{display:flex;align-items:center}
+  .eta{font-size:11px;color:var(--accent);margin-top:2px;font-family:var(--mono);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .phase{font-size:11px;color:var(--text3);margin-top:4px;font-family:var(--mono);white-space:nowrap}
+
+  /* ---------- graph hover ---------- */
+  .plot{position:relative}
+  .spark{cursor:crosshair}
+  .tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border2);border-radius:10px;
+    padding:8px 11px;box-shadow:var(--shadow);font-family:var(--mono);font-size:12px;white-space:nowrap;transform:translate(-50%,-100%);
+    display:none;z-index:5}
+  .tip b{display:block;font-size:14px;color:var(--text)}
+  .tip span{color:var(--text3)}
+
+  /* ---------- settings drawer ---------- */
+  .scrim{position:fixed;inset:0;z-index:95;background:rgba(3,6,10,.55);backdrop-filter:blur(3px);opacity:0;pointer-events:none;
+    transition:opacity .2s ease}
+  .scrim.open{opacity:1;pointer-events:auto}
+  .drawer{position:fixed;top:0;right:0;bottom:0;z-index:96;width:min(520px,100vw);background:var(--bg2);border-left:1px solid var(--border);
+    box-shadow:var(--shadow);transform:translateX(105%);transition:transform .28s cubic-bezier(.2,.7,.2,1);display:flex;flex-direction:column}
+  .drawer.open{transform:none}
+  .drawer::before{content:"";height:3px;background:var(--spectrum);flex:none}
+  .drawer header{display:flex;align-items:center;justify-content:space-between;padding:20px 24px 8px}
+  .drawer .body{overflow:auto;padding:4px 24px 28px;flex:1}
+  .field{padding:14px 0;border-bottom:1px solid var(--border)}
+  .field label{display:flex;justify-content:space-between;gap:12px;font-weight:600;font-size:14px}
+  .field label .rng{font-family:var(--mono);font-size:11px;color:var(--text3);font-weight:400}
+  .field .help{font-size:12.5px;color:var(--text3);margin-top:3px}
+  .field input[type=text],.field input[type=number],.field input[type=password]{width:100%;margin-top:9px;font-family:var(--mono);
+    font-size:13.5px;color:var(--text);background:var(--surface);border:1px solid var(--border2);border-radius:10px;padding:9px 12px;outline:none}
+  .field input:focus{border-color:var(--accent)}
+  .field.err input{border-color:var(--danger)}
+  .field .msg{font-size:12px;margin-top:6px;font-family:var(--mono);min-height:0}
+  .field.err .msg{color:var(--danger)} .field.saved .msg{color:var(--accent)}
+  .switch{position:relative;width:44px;height:24px;flex:none;cursor:pointer}
+  .switch input{opacity:0;width:0;height:0}
+  .switch span{position:absolute;inset:0;border-radius:999px;background:var(--surface2);border:1px solid var(--border2);transition:.2s}
+  .switch span::after{content:"";position:absolute;width:18px;height:18px;left:2px;top:2px;border-radius:50%;background:var(--text3);transition:.2s}
+  .switch input:checked + span{background:var(--accent);border-color:transparent}
+  .switch input:checked + span::after{transform:translateX(20px);background:var(--accent-ink)}
+  .fixed{margin-top:22px}
+  .fixed .row2{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px dashed var(--border);font-size:13px}
+  .fixed .row2 span:first-child{color:var(--text3)}
+  .fixed .row2 span:last-child{font-family:var(--mono);font-size:12px;text-align:right;word-break:break-all}
+
+  /* ---------- toasts / footer ---------- */
+  .toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:10px;z-index:90;max-width:420px}
+  .toast{background:var(--surface);border:1px solid var(--border2);border-left:4px solid var(--accent);border-radius:12px;
+    padding:12px 16px;box-shadow:var(--shadow);font-size:13.5px;animation:tin .35s cubic-bezier(.2,.7,.2,1)}
+  .toast b{display:block;font-size:12.5px;font-family:var(--mono);letter-spacing:.03em;margin-bottom:2px}
+  .toast.error{border-left-color:var(--danger)} .toast.error b{color:var(--danger)}
+  .toast.done b{color:var(--accent)} .toast.unplug{border-left-color:var(--s4)} .toast.unplug b{color:var(--s4)}
+  .toast.flash{border-left-color:var(--s5)} .toast.flash b{color:var(--s5)}
+  .toast.plug{border-left-color:var(--s1)} .toast.plug b{color:var(--s1)}
+  @keyframes tin{from{opacity:0;transform:translateY(12px)}}
+  footer{border-top:1px solid var(--border);padding:28px 0 40px;margin-top:44px}
+  footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
+  footer small{font-family:var(--mono);font-size:10.5px;color:var(--text3);letter-spacing:.04em;line-height:1.7}
+  .offline{display:none;position:fixed;top:64px;left:0;right:0;z-index:70;text-align:center;padding:8px;font-family:var(--mono);
+    font-size:12px;background:var(--danger);color:#fff}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <div class="brand">
+      <img src="/assets/logo.svg" alt="">
+      <span>Moda<span class="grad">Fleet</span></span>
+      <span class="sub">/ Modalix Platform Manager</span>
+    </div>
+    <nav class="nav">
+      <span class="chip hide-sm" id="chipNet">Subnet</span>
+      <span class="chip" id="chipTftp"><span class="dot"></span><span>TFTP</span></span>
+      <span class="chip" id="chipLive"><span class="dot ok"></span><span>Live</span></span>
+      <button class="iconbtn" id="fsBtn" type="button" aria-label="Toggle Fullscreen" title="Fullscreen (F)">
+        <svg class="fs-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+        <svg class="fs-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/></svg>
+      </button>
+      <button class="iconbtn" id="bellBtn" type="button" aria-label="Notifications" title="Notifications">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span class="pip"></span>
+      </button>
+      <button class="iconbtn" id="rebootBtn" type="button" aria-label="Restart Dashboard" title="Restart Dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+        <span class="pip"></span>
+      </button>
+      <button class="iconbtn" id="settingsBtn" type="button" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+      <button class="iconbtn" id="themeBtn" type="button" aria-label="Toggle light and dark theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+<div class="bgglow"></div>
+<div class="offline" id="offline">Lost Connection to the Manager - Retrying...</div>
+
+<main class="wrap">
+  <section class="hero">
+    <span class="eyebrow" id="eyebrow">Firmware Conversion</span>
+    <h1>Plug In Boards. <span class="grad">Watch Them Upgrade.</span></h1>
+    <p class="lede" id="lede">Every Modalix Found on the Network Is Checked and Converted Automatically. Unplug a Board When It Says <b>Done</b>.</p>
+    <div class="statstrip" style="margin-top:1rem;padding-top:1rem">
+      <div class="stat"><div class="num" id="nOnline">0</div><div class="lbl">Online</div></div>
+      <div class="stat"><div class="num" id="nFlashing">0</div><div class="lbl">Flashing</div></div>
+      <div class="stat"><div class="num" id="nQueued">0</div><div class="lbl">Queued</div></div>
+      <div class="stat"><div class="num" id="nVerifying">0</div><div class="lbl">Verifying</div></div>
+      <div class="stat"><div class="num grad" id="nCompleted">0</div><div class="lbl">Completed</div></div>
+      <div class="stat"><div class="num" id="nFailed">0</div><div class="lbl">Failed</div></div>
+    </div>
+  </section>
+
+  <nav class="mainnav" id="mainnav" role="tablist" aria-label="Sections">
+    <button type="button" role="tab" data-page="overview">Overview</button>
+    <button type="button" role="tab" data-page="boardsPage">Boards<span class="cnt" id="cBoards"></span></button>
+    <button type="button" role="tab" data-page="processes">Processes<span class="cnt" id="cProc"></span></button>
+    <button type="button" role="tab" data-page="connect">Connect<span class="cnt" id="cCards"></span></button>
+    <button type="button" role="tab" data-page="completed">Completed<span class="cnt" id="cDone"></span></button>
+    <button type="button" role="tab" data-page="eventsPage">Events<span class="cnt" id="cEvents"></span></button>
+    <button type="button" role="tab" data-page="network">Network<span class="cnt" id="cNet"></span></button>
+  </nav>
+
+  <section class="tabpage" id="overview">
+    <div class="window ov-batch">
+      <div class="ovb-top">
+        <div><div class="ov-k">Batch Progress</div><div class="ovb-n" id="ovBatchN">-</div></div>
+        <div class="ovb-right"><div class="ov-k">Estimated Finish</div><div class="ovb-eta" id="ovBatchEta">-</div></div>
+      </div>
+      <div class="ovb-bar"><div id="ovBatchBar"></div></div>
+      <div class="pipe" id="ovPipe"></div>
+    </div>
+    <div class="ovgrid">
+      <div class="window ov-wide">
+        <div class="bar"><i></i><i></i><i></i><span class="title">In Progress</span><span class="right"><a class="ov-link" data-go="boardsPage">All Boards →</a></span></div>
+        <div class="ov-body" id="ovActive"></div>
+      </div>
+      <div class="window">
+        <div class="bar"><i></i><i></i><i></i><span class="title" id="ovNetTitle">Network</span><span class="right"><a class="ov-link" data-go="network">Details →</a></span></div>
+        <div class="ov-body">
+          <div class="ov-net"><div><span class="ov-big" id="ovTx">0</span><span class="ov-unit">Mb/s Out</span></div><div class="ov-k" id="ovUtil">0% of the Link</div></div>
+          <svg class="ov-spark" viewBox="0 0 300 70" preserveAspectRatio="none"><path id="ovSparkFill" fill="url(#ovGrad)"/><path id="ovSpark" fill="none" stroke="var(--accent)" stroke-width="1.8" vector-effect="non-scaling-stroke"/>
+            <defs><linearGradient id="ovGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15c9a8" stop-opacity=".35"/><stop offset="1" stop-color="#15c9a8" stop-opacity="0"/></linearGradient></defs></svg>
+          <div class="ov-kv"><span>Peak</span><b id="ovPeak">-</b><span>Link</span><b id="ovLink">-</b></div>
+        </div>
+      </div>
+      <div class="window">
+        <div class="bar"><i></i><i></i><i></i><span class="title">Completed</span><span class="right"><a class="ov-link" data-go="completed">History →</a></span></div>
+        <div class="ov-body">
+          <div class="ov-net"><div><span class="ov-big grad" id="ovToday">0</span><span class="ov-unit">Today</span></div><div class="ov-k" id="ovTotal">0 in Total</div></div>
+          <div id="ovRecent"></div>
+        </div>
+      </div>
+      <div class="window">
+        <div class="bar"><i></i><i></i><i></i><span class="title">Recent Events</span><span class="right"><a class="ov-link" data-go="eventsPage">All Events →</a></span></div>
+        <div class="ov-body ov-events" id="ovEvents"></div>
+      </div>
+      <div class="window">
+        <div class="bar"><i></i><i></i><i></i><span class="title">Setup</span><span class="right"><a class="ov-link" id="ovSettings">Settings →</a></span></div>
+        <div class="ov-body"><div class="ov-kv ov-setup" id="ovSetup"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tabpage" id="network">
+  <div class="window netcard" style="margin-top:0">
+    <div class="bar"><i></i><i></i><i></i><span class="title" id="netTitle">Network</span></div>
+    <div class="netbody">
+      <div>
+        <div class="netbig" id="netTx">0 <small>Mb/s TX</small></div>
+        <div class="meter"><div id="netMeter"></div></div>
+        <div class="netmeta">
+          <div><div class="v" id="netUtil">0%</div><div class="k">Of Link Used</div></div>
+          <div><div class="v" id="netRx">0</div><div class="k">RX</div></div>
+          <div><div class="v" id="netPeak">0</div><div class="k">Peak TX</div></div>
+          <div><div class="v" id="netLink">-</div><div class="k">Host Link</div></div>
+        </div>
+      </div>
+      <div class="sparkwrap" id="sparkWrap">
+      <div class="axis"><span>TX</span><span id="sparkTop">1 Gb/s</span></div>
+      <div class="plot"><div class="tip" id="sparkTip"></div>
+      <svg class="spark" id="netSpark" viewBox="0 0 600 120" preserveAspectRatio="none" aria-label="TX history">
+        <defs>
+          <linearGradient id="sg" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#16c8a6"/><stop offset=".3" stop-color="#4bb54a"/>
+            <stop offset=".5" stop-color="#a9c81c"/><stop offset=".75" stop-color="#3a86ec"/><stop offset="1" stop-color="#f2801d"/>
+          </linearGradient>
+          <linearGradient id="sf" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#16c8a6" stop-opacity=".28"/><stop offset="1" stop-color="#16c8a6" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <line class="grid" x1="0" y1="10" x2="600" y2="10"/><line class="grid" x1="0" y1="62" x2="600" y2="62"/>
+        <path id="sparkFill" fill="url(#sf)" d=""/>
+        <path id="sparkLine" fill="none" stroke="url(#sg)" stroke-width="2.2" stroke-linejoin="round" d=""/>
+        <line id="sparkCursor" x1="0" y1="6" x2="0" y2="110" stroke="var(--text3)" stroke-width="1" stroke-dasharray="2 3" visibility="hidden"/>
+        <circle id="sparkDot" r="4.5" fill="var(--accent)" stroke="var(--bg)" stroke-width="2" visibility="hidden"/>
+      </svg></div>
+      <div class="axis"><span>2 Min Ago</span><span>Now</span></div>
+      </div>
+    </div>
+  </div>
+
+  </section>
+
+  <section class="tabpage" id="boardsPage">
+    <div class="window">
+      <div class="bar"><i></i><i></i><i></i><span class="title" id="boardsTitle">Boards</span></div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Board</th><th>State</th><th>Progress</th><th>Firmware</th><th>Time</th><th>Network</th><th>Info</th><th></th></tr></thead>
+          <tbody id="boards"></tbody>
+        </table>
+        <div class="empty" id="boardsEmpty"><b>No Boards Yet</b>Plug a Modalix Into the Network - It Shows Up Here Within a Few Seconds.</div>
+      </div>
+    </div>
+    <details class="others" id="othersBox" style="display:none">
+      <summary id="othersTitle">Other Devices on the Network</summary>
+      <div class="tablewrap"><table>
+        <thead><tr><th>IP</th><th>MAC</th><th>Vendor</th><th>Why It Is Ignored</th></tr></thead>
+        <tbody id="others"></tbody>
+      </table></div>
+    </details>
+  </section>
+
+  <section class="tabpage" id="eventsPage">
+    <div class="window">
+      <div class="bar"><i></i><i></i><i></i><span class="title">Events · Newest First</span></div>
+      <div class="events" id="events"></div>
+    </div>
+  </section>
+
+  <section class="tabpage" id="connect">
+    <div class="window">
+      <div class="bar"><i></i><i></i><i></i><span class="title">Upgraded Cards Online</span></div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>IP</th><th>MAC</th><th>Firmware</th><th></th></tr></thead>
+          <tbody id="cards"></tbody>
+        </table>
+        <div class="empty" id="cardsEmpty"><b>No Upgraded Card Is Online</b>Plug One In - It Shows Up Here Within a Few Seconds.</div>
+      </div>
+    </div>
+    <div class="hint">Connect Opens a Full SSH Terminal in the Processes Tab.</div>
+  </section>
+
+  <section class="tabpage" id="completed">
+    <div class="window">
+      <div class="bar"><i></i><i></i><i></i><span class="title" id="histTitle">Completed Boards</span>
+        <span class="right"><a class="btn ghost" style="padding:5px 12px;font-size:12px" href="/api/completed.csv" download>Download CSV</a></span></div>
+      <div class="histwrap"><table>
+        <thead><tr><th>Completed</th><th>Board</th><th>MAC</th><th>Firmware</th><th>Started</th><th>Took</th><th>Attempts</th><th></th></tr></thead>
+        <tbody id="histBody"></tbody>
+      </table><div class="empty" id="histEmpty"><b>No Completed Boards Yet</b>Every Board That Finishes Is Listed Here Permanently.</div></div>
+    </div>
+  </section>
+
+  <section class="tabpage" id="processes">
+    <div class="sec-head">
+      <div class="tabs" id="tabs" style="margin:0"></div>
+      <div class="tools">
+        <button class="btn ghost" id="openRunningBtn" type="button">View All Running</button>
+        <button class="btn ghost" id="closeAllBtn" type="button">Close All</button>
+        <button class="btn ghost" id="restartBtn" type="button" style="display:none">Restart TFTP Server</button>
+      </div>
+    </div>
+    <div class="panes" id="panes" style="margin-top:16px">
+      <div class="pane-empty" id="paneEmpty">Click a Process Above or a Board Row to Open It - Open as Many as You Like, Side by Side.
+        <br>Processes Appear When the TFTP Server Starts and When a Board Begins Flashing. An SSH Session Is Shown on Its Own, Like a Window.</div>
+    </div>
+    <div class="hint">Click a Terminal and Type. Copy: Select, Then Ctrl+C · Paste: Ctrl+V. Ctrl+C Is Only Sent to SSH Sessions, so It Cannot Stop a Flash by Accident.</div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <small id="footLogs">Logs</small>
+    <small>ModaFleet · SiMa Modalix Platform Manager · 2.1.x → 3.0.x via NetBoot + Autoflash</small>
+  </div>
+</footer>
+<div class="toasts" id="toasts"></div>
+<div class="pop" id="notifyPop" role="dialog" aria-label="Notifications">
+  <h3>Notifications</h3>
+  <div class="status" id="notifyStatus"></div>
+  <div class="opt"><span>Notify Me</span><label class="switch"><input type="checkbox" id="nOn"><span></span></label></div>
+  <div class="opt"><span>Board Complete</span><label class="switch"><input type="checkbox" id="nDone"><span></span></label></div>
+  <div class="opt"><span>Problems (Failed / Unplugged Mid-Flash)</span><label class="switch"><input type="checkbox" id="nErr"><span></span></label></div>
+  <div class="opt"><span>All Boards Finished</span><label class="switch"><input type="checkbox" id="nAll"><span></span></label></div>
+  <div class="opt"><span>Play a Sound</span><label class="switch"><input type="checkbox" id="nSound"><span></span></label></div>
+  <div class="btns"><button class="btn" id="nTest" type="button">Send Test Notification</button></div>
+  <div class="how" id="notifyHow"></div>
+</div>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Settings">
+  <header>
+    <div><span class="eyebrow">Settings</span><h2 style="margin-top:.4rem">Manager Settings</h2></div>
+    <button class="iconbtn" id="closeSettings" type="button" aria-label="Close">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </header>
+  <div class="body">
+    <div class="hint" style="margin-top:0">Changes Apply Immediately and Are Saved to settings.json (Except the Password).</div>
+    <div id="settingsForm"></div>
+    <div class="fixed"><span class="eyebrow">Fixed for This Run</span><div id="settingsFixed" style="margin-top:8px"></div></div>
+  </div>
+</aside>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const fmtEta = (t) => { t = Math.max(0, Math.round(t)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), x = String(t % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+const rate = (bps) => { const m = bps / 1e6; return m >= 1000 ? `${(m / 1000).toFixed(2)} Gb/s` : m >= 10 ? `${m.toFixed(0)} Mb/s` : `${m.toFixed(1)} Mb/s`; };
+
+let eventSeq = 0, firstLoad = true, autoOpened = false, lastJobs = [], lastDevices = [];
+const panes = new Map();          // job id -> pane state
+
+const BADGE = { "DONE": "b-done", "up-to-date": "b-uptodate", "flashing": "b-flashing", "verifying": "b-verifying",
+  "queued": "b-queued", "FAILED": "b-failed", "in-netboot": "b-in-netboot", "needs-2.1.3": "b-warn",
+  "login-failed": "b-warn", "UNPLUGGED": "b-dim", "not-modalix": "b-dim", "booting": "b-dim", "checking": "b-dim" };
+
+$("themeBtn").onclick = () => {
+  const cur = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = cur; localStorage.setItem("mbu-theme", cur);
+};
+let bootId = null, restartPending = false;
+$("rebootBtn").onclick = async () => {
+  if (!restartPending && !confirm("Restart the Dashboard? If Boards Are Flashing or Verifying, It Waits Until They Finish.")) return;
+  try {
+    const r = await fetch("/api/restart", { method: "POST" }), o = await r.json();
+    toast(r.ok ? "info" : "error", "Restart Dashboard", o.message || "Not Available - Restart From the Terminal Once");
+  } catch (e) { toast("error", "Restart Dashboard", "Not Available - Restart From the Terminal Once"); }
+};
+$("restartBtn").onclick = () => fetch("/api/server/restart", { method: "POST" });
+$("openRunningBtn").onclick = () => { autoOpened = true; for (const j of lastJobs) if (j.running) openPane(j.id); };
+$("closeAllBtn").onclick = () => { autoOpened = true; for (const id of [...panes.keys()]) closePane(id); };
+
+function toast(level, title, msg) {
+  const t = el("div", "toast " + level); t.append(el("b", null, title), el("div", null, msg));
+  $("toasts").append(t); setTimeout(() => t.remove(), level === "done" ? 12000 : 7000);
+  while ($("toasts").children.length > 5) $("toasts").firstChild.remove();
+}
+const TOAST_TITLE = { done: "Complete", error: "Problem", unplug: "Unplugged", flash: "Flashing", plug: "Plugged in" };
+
+// ---------- multi-process panes ----------
+const TERM_THEME = { background: "#05070a", foreground: "#dfe7ef", cursor: "#15c9a8", cursorAccent: "#05070a", selectionBackground: "#2c5a66",
+  black: "#1a2330", red: "#ff7b7b", green: "#35c489", yellow: "#d9c74a", blue: "#5a9df0", magenta: "#c58af0", cyan: "#2fd4c0", white: "#dfe7ef",
+  brightBlack: "#6c7a8a", brightRed: "#ff9c9c", brightGreen: "#5fe0a8", brightYellow: "#eedd6e", brightBlue: "#84b8ff", brightMagenta: "#d9b0ff",
+  brightCyan: "#6ce8d8", brightWhite: "#ffffff" };
+function openPane(id, ssh) {
+  if (id == null) return;
+  autoOpened = true;
+  if (panes.has(id)) { activate(id); const w = panes.get(id).win; w.classList.remove("flash-in"); void w.offsetWidth; w.classList.add("flash-in"); return; }
+  ssh = ssh || !!(lastJobs.find(j => j.id === id) || {}).ssh;
+  const win = el("div", "window pane flash-in"), bar = el("div", "bar"), title = el("span", "title", "Process " + id), right = el("span", "right");
+  bar.append(el("i"), el("i"), el("i"));
+  const xbtn = el("button", "x"); xbtn.type = "button"; xbtn.title = "Close This Pane (the Process Keeps Running)";
+  xbtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+  const fsb = el("button", "fs"); fsb.type = "button"; fsb.title = "Fullscreen This Terminal (Hold Esc to Exit)";
+  fsb.innerHTML = FS_ICON;
+  fsb.onclick = () => paneFullscreen(win);
+  right.append(fsb, xbtn); bar.append(title, right);
+  bar.ondblclick = (e) => { if (!e.target.closest("button")) paneFullscreen(win); };
+  const box = el("div", "term");
+  win.append(bar, box);
+  const term = new Terminal({ fontFamily: '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace', fontSize: 13, scrollback: 10000,
+    cursorBlink: true, theme: TERM_THEME });
+  const fit = new FitAddon.FitAddon(); term.loadAddon(fit);
+  const p = { id, ssh, win, box, title, term, fit, next: 0, running: true, replay: true, keys: "", sending: false };
+  xbtn.onclick = () => closePane(id);
+  term.attachCustomKeyEventHandler((e) => {
+    if (e.type !== "keydown" || !(e.ctrlKey || e.metaKey) || e.altKey) return true;
+    const k = e.key.toLowerCase();
+    if (k === "v") return false;                                        // let the browser paste
+    if (k === "c" && (term.hasSelection() || e.shiftKey)) return false; // let the browser copy
+    if (k === "c" && !ssh) { toast("info", "Ctrl+C Not Sent", "It Would Stop This Process. Select Text First to Copy."); return false; }
+    return true;
+  });
+  term.onData((d) => { if (!p.replay) sendKeys(p, d); });               // not while old output is replayed
+  term.onResize(({ rows, cols }) => { if (ssh) fetch(`/api/jobs/${id}/size`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rows, cols }) }).catch(() => {}); });
+  panes.set(id, p); active = id;
+  $("panes").append(win);
+  layoutPanes(); term.open(box);
+  p.ro = new ResizeObserver(() => fitPane(p)); p.ro.observe(box); fitPane(p);
+  restartStream(); renderTabs();
+}
+function fitPane(p) {
+  if (!p.box.clientWidth) return;                                       // hidden tab
+  const d = p.fit.proposeDimensions(); if (!d || !d.cols || !d.rows) return;
+  // flash / TFTP output is laid out for 100+ columns: keep that width and scroll sideways in narrow panes
+  const cols = p.ssh ? d.cols : Math.max(d.cols, 104);
+  if (cols !== p.term.cols || d.rows !== p.term.rows) p.term.resize(cols, d.rows);
+}
+async function sendKeys(p, d) {                                          // one request at a time keeps keys in order
+  p.keys += d; if (p.sending) return;
+  p.sending = true;
+  try {
+    while (p.keys && panes.has(p.id)) {
+      const k = p.keys; p.keys = "";
+      const r = await fetch(`/api/jobs/${p.id}/keys`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: k });
+      if (r.status === 409) p.keys = "";
+    }
+  } catch (e) { p.keys = ""; } finally { p.sending = false; }
+}
+function closePane(id) {
+  const p = panes.get(id); if (!p) return;
+  p.ro.disconnect(); p.term.dispose(); p.win.remove(); panes.delete(id); layoutPanes(); renderTabs(); restartStream();
+}
+function togglePane(id) { panes.has(id) ? closePane(id) : openPane(id); }
+// An SSH session is shown alone, like a window; flash / TFTP panes are tiled side by side.
+let active = null;
+const FS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+function shown(p) { const a = panes.get(active); return a && a.ssh ? p.id === a.id : !p.ssh; }
+function activate(id) { if (!panes.has(id)) return; active = id; layoutPanes(); renderTabs(); const p = panes.get(id); if (p.ssh) p.term.focus(); }
+function layoutPanes() {
+  if (!panes.has(active)) active = panes.size ? [...panes.keys()].pop() : null;
+  const vis = [...panes.values()].filter(shown);
+  for (const p of panes.values()) p.win.classList.toggle("off", !vis.includes(p));
+  const a = panes.get(active);
+  $("paneEmpty").style.display = panes.size ? "none" : "";
+  $("panes").classList.toggle("solo", !!(a && a.ssh));
+  $("panes").classList.toggle("multi", vis.length > 1);
+  requestAnimationFrame(() => panes.forEach(fitPane));
+}
+async function paneFullscreen(win) {
+  if (document.fullscreenElement === win) return document.exitFullscreen();
+  try {
+    await win.requestFullscreen();
+    if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(["Escape"]).catch(() => {});   // Esc goes to vim etc.; hold Esc to leave
+  } catch (e) { toast("error", "Fullscreen Not Available", "The Browser Refused Fullscreen Mode."); return; }
+  const p = [...panes.values()].find(x => x.win === win); if (p) p.term.focus();
+}
+function renderTabs() {
+  const tabs = $("tabs"); tabs.textContent = "";
+  for (const j of lastJobs) {
+    const p = panes.get(j.id), vis = p && shown(p);
+    const t = el("button", "tab" + (p ? " active" : "") + (p && p.ssh && vis ? " shown" : "")); t.type = "button";
+    t.title = !p ? "Click to Open This Process" : vis ? "Click to Close This Pane" : "Click to Show This Pane";
+    t.append(el("span", "dot " + (j.running ? (j.server ? "ok" : "busy") : j.status === "ok" ? "ok" : "bad")),
+             el("span", null, j.name), el("span", "n", j.running ? "" : "· " + j.status_label));
+    t.onclick = () => (!p ? openPane(j.id) : vis ? closePane(j.id) : activate(j.id));
+    tabs.append(t);
+  }
+}
+
+function render(s) {
+  $("chipNet").textContent = `${s.subnet} · Every ${s.interval}s`;
+  const tf = $("chipTftp"); tf.lastChild.textContent = "TFTP " + s.tftp_label;
+  tf.firstChild.className = "dot " + (s.tftp === "ready" ? "ok" : /STOPPED/.test(s.tftp) ? "bad" : /prepar|start/.test(s.tftp) ? "busy" : "");
+  $("eyebrow").textContent = `Firmware Conversion · 2.1.x → ${s.target}` + (s.dry_run ? " · Dry Run" : "");
+  $("boardsTitle").textContent = `Boards · ${s.subnet} · Engine ${s.engine_label} ×${s.parallel} · TFTP ${s.tftp_label}`;
+  $("footLogs").textContent = "Logs: " + s.logs_dir;
+  const c = s.counts;
+  $("nOnline").textContent = c.online; $("nFlashing").textContent = c.flashing; $("nQueued").textContent = c.queued;
+  $("nVerifying").textContent = c.verifying; $("nCompleted").textContent = c.completed; $("nFailed").textContent = c.failed;
+  if (bootId && s.boot_id && s.boot_id !== bootId) { location.reload(); return; }   // the program restarted
+  bootId = s.boot_id || bootId; restartPending = !!s.restart_pending;
+  $("rebootBtn").style.display = s.boot_id ? "" : "none";
+  $("rebootBtn").classList.toggle("on", restartPending);
+  $("rebootBtn").title = restartPending ? "Restart Pending - Click to Cancel" : "Restart Dashboard";
+  $("restartBtn").style.display = s.can_restart_server ? "" : "none";
+
+  // network
+  const n = s.net;
+  if (n) {
+    $("netTitle").textContent = n.iface ? `Network · ${n.iface} · ${n.speed || "?"} Mb/s ${n.duplex ? n.duplex[0].toUpperCase() + n.duplex.slice(1) : ""} Duplex`
+                                        : "Network · No Host Interface on the Board Subnet";
+    const m = n.tx_bps / 1e6;
+    $("netTx").firstChild.textContent = (m >= 10 ? m.toFixed(0) : m.toFixed(1)) + " ";
+    const pct = Math.max(0, Math.min(100, n.util * 100));
+    const mt = $("netMeter"); mt.style.width = pct + "%";
+    mt.style.backgroundSize = mt.parentElement.clientWidth + "px 100%";   // spectrum spans the full track
+    $("netUtil").textContent = (n.util * 100).toFixed(0) + "%";
+    $("netRx").textContent = rate(n.rx_bps); $("netPeak").textContent = rate(n.peak_bps);
+    $("netLink").textContent = n.speed ? (n.speed >= 1000 ? `${n.speed / 1000} Gb/s` : `${n.speed} Mb/s`) : "?";
+    $("netLink").className = "v " + (n.speed && n.speed < 1000 ? "link-bad" : "");
+    netHist = n.history; netTop = n.speed || 1000;
+    const top = n.speed || 1000, H = 120, W = 600, h = n.history, N = 120;
+    $("sparkTop").textContent = top >= 1000 ? `${top / 1000} Gb/s` : `${top} Mb/s`;
+    if (hoverX != null) showTip(hoverX);
+    if (h.length > 1) {
+      const pts = h.map((v, i) => [W - (h.length - 1 - i) * (W / (N - 1)), 10 + (H - 20) * (1 - Math.min(v / top, 1))]);
+      const d = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+      $("sparkLine").setAttribute("d", d);
+      $("sparkFill").setAttribute("d", d + ` L${W} ${H - 10} L${pts[0][0].toFixed(1)} ${H - 10} Z`);
+    }
+  }
+
+  // boards
+  const oth = s.others || [];
+  $("othersBox").style.display = oth.length ? "" : "none";
+  $("othersTitle").textContent = `Other Devices on the Network · ${oth.length} Ignored (Not a Modalix)`;
+  const ok = JSON.stringify(oth);
+  if (ok !== $("others").dataset.k) {
+    $("others").dataset.k = ok; $("others").textContent = "";
+    for (const o of oth) { const tr = el("tr"); tr.append(el("td", "mono", o.ip), el("td", "mono", o.mac || "-"), el("td", null, o.vendor || "Unknown"), el("td", null, o.reason)); $("others").append(tr); }
+  }
+  const tb = $("boards"); tb.textContent = "";
+  $("boardsEmpty").style.display = s.devices.length ? "none" : "";
+  for (const d of s.devices) {
+    const tr = el("tr", "row" + (d.state === "UNPLUGGED" ? " gone" : "") + (d.job != null && panes.has(d.job) ? " sel" : ""));
+    const bd = el("td"); bd.append(el("div", "mono", d.ip), el("div", "mono muted sub2", d.mac || "No MAC")); tr.append(bd);
+    const st = el("td"); st.append(el("span", "badge " + (BADGE[d.state] || "b-dim"), d.state_label)); tr.append(st);
+    const pc = el("td");
+    if (d.progress != null) {
+      const row = el("div", "prow"), bar = el("div", "pbar" + (d.state === "FAILED" || d.state === "UNPLUGGED" ? " bad" : "")
+        + (d.state === "flashing" || d.state === "verifying" ? " live" : "")), fill = el("div");
+      fill.style.width = Math.max(0, Math.min(100, d.progress)) + "%"; bar.append(fill);
+      row.append(bar, el("span", "pct", Math.round(d.progress) + "%")); pc.append(row);
+      if (d.phase) pc.append(el("div", "phase", d.phase));
+      if (d.eta != null) {
+        const fin = new Date(Date.now() + d.eta * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        const e = el("div", "eta", d.state === "queued" ? `≈ ${fmtEta(d.eta)} Once Started` : `ETA ${fmtEta(d.eta)} · Done ≈ ${fin}`);
+        e.title = "Estimate From Measured Transfer Rates and the Average Time of Previous Boards"; pc.append(e);
+      }
+    } else pc.append(el("span", "muted mono", "-"));
+    tr.append(pc);
+    tr.append(el("td", "mono", d.firmware || "-"), el("td", "mono muted", fmt(d.elapsed)));
+    const nt = el("td");
+    if (d.tx_bps >= 1e5) {
+      nt.append(el("div", "rate", rate(d.tx_bps)));
+      const rb = el("div", "ratebar"), f = el("div"); f.style.width = Math.min(100, d.tx_bps / ((d.link || 1000) * 1e4)) + "%";
+      rb.append(f); nt.append(rb);
+    } else nt.append(el("div", "muted mono", d.peak_bps ? "Peak " + rate(d.peak_bps) : "-"));
+    nt.title = `Now: ${rate(d.tx_bps)}` + (d.peak_bps ? `\nPeak During Flash: ${rate(d.peak_bps)}` : "")
+      + (d.link ? `\nBoard Link: ${d.link_iface || ""} ${d.link} Mb/s` + (d.tx_bps ? ` (${(d.tx_bps / (d.link * 1e4)).toFixed(0)}% Used)` : "") : "");
+    nt.append(el("div", "mono sub2 " + (d.link == null ? "muted" : d.link >= 1000 ? "link-ok" : "link-bad"),
+                 d.link == null ? "Link ?" : d.link >= 1000 ? `${d.link / 1000} Gb/s Link` : `${d.link} Mb/s Link`));
+    tr.append(nt);
+    const info = el("td", "info");
+    const note = el("div", "note" + (d.state === "DONE" ? " unplug" : ""), d.note || ""); note.title = d.note || "";
+    info.append(note);
+    tr.append(info);
+    const ev = el("td"); const xb = el("button", "evict", "Evict"); xb.type = "button";
+    xb.title = "Remove This Entry (e.g. a Ghost Card That Is No Longer There)";
+    xb.onclick = (e) => { e.stopPropagation(); evict(d); };
+    const card = (s.connectable || []).find(c => c.key === d.key);
+    if (card) ev.append(connectBtn(card));
+    if (d.can_retry) {
+      const rb = el("button", "evict retry", "Retry"); rb.type = "button"; rb.title = "Try This Board Again";
+      rb.onclick = (e) => { e.stopPropagation(); retryBoard(d); };
+      ev.append(rb);
+    }
+    ev.append(xb); tr.append(ev);
+    tr.onclick = () => { if (d.job) { openPane(d.job); showPage("processes"); panes.get(d.job).win.scrollIntoView({ behavior: "smooth", block: "center" }); }
+                         else toast("plug", d.ip, "No Process Yet - One Starts When This Board Is Flashed."); };
+    tb.append(tr);
+  }
+
+  // events
+  const evBox = $("events");
+  for (const e of s.events) {
+    if (e.seq < eventSeq) continue;
+    const row = el("div", "ev " + e.level); row.append(el("span", "t", e.ts), el("span", "d"), el("span", "m", e.msg));
+    evBox.prepend(row);
+    if (!firstLoad && TOAST_TITLE[e.level]) toast(e.level, TOAST_TITLE[e.level], e.msg);
+    if (!firstLoad) notifyEvent(e);
+    ovEvents.unshift(e);
+  }
+  ovEvents.length = Math.min(ovEvents.length, 7);
+  while (evBox.children.length > 400) evBox.lastChild.remove();
+  eventSeq = s.event_seq; firstLoad = false;
+  if (s.counts) notifyBatch(s.counts);
+
+  // process tabs (toggle panes); first time, open the first running flash automatically
+  renderCards(s.connectable);
+  if (s.history_n != null && s.history_n !== histN) loadHistory(s.history_n);
+  $("cBoards").textContent = s.devices.length || ""; $("cProc").textContent = s.jobs.filter(j => j.running).length || "";
+  $("cEvents").textContent = s.event_seq || ""; $("cNet").textContent = s.net && s.net.tx_bps >= 1e6 ? rate(s.net.tx_bps) : "";
+  lastJobs = s.jobs; renderTabs(); renderOverview(s);
+  if (!autoOpened && s.jobs.length) openPane((s.jobs.find(j => j.running && !j.server) || s.jobs[s.jobs.length - 1]).id);
+}
+
+async function retryBoard(d) {
+  const r = await fetch("/api/devices/retry", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: d.key }) });
+  const o = await r.json().catch(() => ({}));
+  if (!r.ok) toast("error", "Not Retried", o.error || "Unknown Error");
+}
+async function evict(d) {
+  const flashing = d.state === "flashing";
+  const q = flashing
+    ? `${d.ip} Is Flashing. Stop Its Flash and Evict It? The Board May Be Left in NetBoot.`
+    : `Evict ${d.ip}${d.mac ? " (" + d.mac + ")" : ""} From the List? It Will Be Ignored Until It Leaves the Network and Comes Back.`;
+  if (!confirm(q)) return;
+  const r = await fetch("/api/devices/evict", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: d.key, force: flashing }) });
+  const o = await r.json().catch(() => ({}));
+  if (!r.ok) toast("error", "Not Evicted", o.error || "Unknown Error");
+}
+
+// ---------- settings ----------
+function openSettings(open) {
+  $("drawer").classList.toggle("open", open); $("scrim").classList.toggle("open", open);
+  if (open) loadSettings();
+}
+$("settingsBtn").onclick = () => openSettings(true);
+
+// ---------- fullscreen ----------
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => toast("error", "Fullscreen Not Available", "The Browser Refused Fullscreen Mode."));
+}
+$("fsBtn").onclick = toggleFullscreen;
+document.addEventListener("fullscreenchange", () => {
+  const on = !!document.fullscreenElement;
+  document.documentElement.classList.toggle("is-fs", on && document.fullscreenElement === document.documentElement);
+  $("fsBtn").title = on ? "Exit Fullscreen (F / Esc)" : "Fullscreen (F)";
+});
+document.addEventListener("keydown", (e) => {   // F toggles fullscreen, except while typing in a field
+  if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey &&
+      !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) { e.preventDefault(); toggleFullscreen(); }
+});
+$("closeSettings").onclick = $("scrim").onclick = () => openSettings(false);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") openSettings(false); });
+if (location.hash === "#settings") openSettings(true);
+
+async function loadSettings() {
+  const st = await (await fetch("/api/settings")).json();
+  const form = $("settingsForm"); form.textContent = "";
+  for (const it of st.items) {
+    const f = el("div", "field"); f.dataset.key = it.key;
+    const lab = el("label"); lab.append(el("span", null, it.label));
+    let input;
+    if (it.type === "bool") {
+      const sw = el("label", "switch"); input = el("input"); input.type = "checkbox"; input.checked = !!it.value;
+      sw.append(input, el("span")); lab.append(sw);
+      input.onchange = () => saveSetting(f, it.key, input.checked);
+    } else {
+      if (it.min != null) lab.append(el("span", "rng", `${it.min} – ${it.max}`));
+      input = el("input"); input.type = it.type === "password" ? "password" : (it.type === "int" || it.type === "float") ? "number" : "text";
+      if (it.type === "float") input.step = "0.5";
+      if (it.min != null) { input.min = it.min; input.max = it.max; }
+      input.value = it.type === "password" ? "" : it.value;
+      if (it.type === "password") input.placeholder = "Leave Empty to Keep the Current Password";
+      input.onchange = () => { if (it.type === "password" && !input.value) return; saveSetting(f, it.key, input.value); };
+    }
+    f.append(lab);
+    if (it.type !== "bool") f.append(input);
+    f.append(el("div", "help", it.help), el("div", "msg"));
+    form.append(f);
+  }
+  const fx = $("settingsFixed"); fx.textContent = "";
+  for (const x of st.fixed) { const r = el("div", "row2"); r.append(el("span", null, x.label), el("span", null, x.value)); fx.append(r); }
+}
+async function saveSetting(field, key, value) {
+  const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ [key]: value }) });
+  const o = await r.json().catch(() => ({ ok: false, errors: { [key]: "Unknown Error" } }));
+  field.classList.remove("err", "saved");
+  const msg = field.querySelector(".msg");
+  if (o.ok) { field.classList.add("saved"); msg.textContent = "Saved"; setTimeout(() => { field.classList.remove("saved"); msg.textContent = ""; }, 1800);
+              if (key === "password") field.querySelector("input").value = ""; }
+  else { field.classList.add("err"); msg.textContent = o.errors[key] || "Not Saved"; }
+}
+
+// ---------- network graph hover ----------
+let netHist = [], netTop = 1000, hoverX = null;
+const SW = 600, SH = 120, SN = 120;
+function showTip(clientX) {
+  const svg = $("netSpark"), r = svg.getBoundingClientRect(), h = netHist;
+  if (!h.length) return;
+  const fx = (clientX - r.left) / r.width * SW;                       // viewBox x
+  let ago = Math.round((SW - fx) / (SW / (SN - 1)));
+  ago = Math.max(0, Math.min(h.length - 1, ago));
+  const i = h.length - 1 - ago, v = h[i];
+  const x = SW - ago * (SW / (SN - 1)), y = 10 + (SH - 20) * (1 - Math.min(v / netTop, 1));
+  for (const id of ["sparkCursor", "sparkDot"]) $(id).setAttribute("visibility", "visible");
+  $("sparkCursor").setAttribute("x1", x); $("sparkCursor").setAttribute("x2", x);
+  $("sparkDot").setAttribute("cx", x); $("sparkDot").setAttribute("cy", y);
+  const tip = $("sparkTip"); tip.textContent = "";
+  tip.append(el("b", null, rate(v * 1e6) + " TX"), el("span", null, `${ago ? ago + " s Ago" : "Now"} · ${(v / netTop * 100).toFixed(0)}% of Link`));
+  tip.style.display = "block";
+  const half = tip.offsetWidth / 2, px = x / SW * r.width;              // keep the tooltip inside the graph
+  tip.style.left = Math.max(half, Math.min(r.width - half, px)) + "px";
+  tip.style.top = Math.max(tip.offsetHeight - 20, y / SH * r.height - 10) + "px";
+}
+$("netSpark").addEventListener("mousemove", (e) => { hoverX = e.clientX; showTip(hoverX); });
+$("netSpark").addEventListener("mouseleave", () => {
+  hoverX = null; $("sparkTip").style.display = "none";
+  for (const id of ["sparkCursor", "sparkDot"]) $(id).setAttribute("visibility", "hidden");
+});
+
+// ---------- overview ----------
+let ovEvents = [], histRows = [], histToday = 0;
+const STAGES = [["Detected", ["booting", "checking", "login-failed"]], ["Queued", ["queued"]], ["Flashing", ["flashing"]],
+                ["Verifying", ["verifying"]], ["Done", ["DONE", "up-to-date"]], ["Needs Attention", ["FAILED", "needs-2.1.3", "in-netboot"]]];
+function openBoard(d) { if (d.job != null) { openPane(d.job); showPage("processes"); } else showPage("boardsPage"); }
+function renderOverview(s) {
+  const c = s.counts, live = s.devices.filter(d => d.state !== "UNPLUGGED");
+  // batch: every board that needed the upgrade this session
+  const active = live.filter(d => ["queued", "flashing", "verifying"].includes(d.state) || (d.state !== "DONE" && d.state !== "up-to-date" && d.progress != null && d.state !== "FAILED"));
+  const total = c.completed + active.length + c.failed;
+  const prog = total ? (c.completed * 100 + active.reduce((a, d) => a + (d.progress || 0), 0)) / total : 0;
+  $("ovBatchN").textContent = total ? `${c.completed} of ${total} Board${total > 1 ? "s" : ""} Upgraded` + (c.failed ? ` · ${c.failed} Failed` : "")
+                                    : (live.length ? "Nothing to Upgrade Right Now" : "Waiting for Boards");
+  $("ovBatchBar").style.width = prog + "%"; $("ovBatchBar").style.backgroundSize = $("ovBatchBar").parentElement.clientWidth + "px 100%";
+  const etas = active.map(d => d.eta).filter(e => e != null);
+  $("ovBatchEta").textContent = etas.length ? `${fmtEta(Math.max(...etas))} · ≈ ${new Date(Date.now() + Math.max(...etas) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                                            : total && !active.length ? "All Done" : "-";
+  const pipe = $("ovPipe"); pipe.textContent = "";
+  for (const [name, states] of STAGES) {
+    const ds = live.filter(d => states.includes(d.state));
+    const st = el("div", "stage" + (ds.length && name !== "Needs Attention" && name !== "Done" ? " hot" : "") + (ds.length && name === "Needs Attention" ? " badst" : ""));
+    const sh = el("div", "sh"); sh.append(el("span", null, name), el("b", null, ds.length)); st.append(sh);
+    const chips = el("div", "chips");
+    for (const d of ds) {
+      const ch = el("span", "bchip", "." + d.ip.split(".")[3]); ch.title = `${d.ip} · ${d.state_label}` + (d.note ? ` · ${d.note}` : "");
+      if (d.state === "flashing" || d.state === "verifying") ch.append(el("i", null, Math.round(d.progress || 0) + "%"));
+      ch.onclick = () => openBoard(d); chips.append(ch);
+    }
+    st.append(chips); pipe.append(st);
+  }
+  // in progress
+  const box = $("ovActive"); box.textContent = "";
+  const busy = live.filter(d => ["queued", "flashing", "verifying"].includes(d.state));
+  if (!busy.length) box.append(el("div", "ov-empty", live.length ? "No Board Is Being Upgraded Right Now." : "Plug In a Modalix - It Shows Up Within a Few Seconds."));
+  for (const d of busy) {
+    const r = el("div", "arow"); r.onclick = () => openBoard(d);
+    const bar = el("div", "pbar" + (d.state !== "queued" ? " live" : "")), f = el("div"); f.style.width = (d.progress || 0) + "%"; bar.append(f);
+    const cell = el("div"); cell.append(bar, el("div", "ph", (d.phase || "") + (d.tx_bps >= 1e6 ? " · " + rate(d.tx_bps) : "")));
+    r.append(el("span", "mono", d.ip), el("span", "badge " + (BADGE[d.state] || "b-dim"), d.state_label), cell,
+             el("span", "mono", Math.round(d.progress || 0) + "%"), el("span", "mono muted", d.eta != null ? "ETA " + fmtEta(d.eta) : "-"));
+    box.append(r);
+  }
+  // network
+  const n = s.net;
+  if (n) {
+    const m = n.tx_bps / 1e6; $("ovTx").textContent = m >= 10 ? m.toFixed(0) : m.toFixed(1);
+    $("ovUtil").textContent = `${(n.util * 100).toFixed(0)}% of the Link`;
+    $("ovPeak").textContent = rate(n.peak_bps); $("ovLink").textContent = n.iface ? `${n.iface} · ${n.speed || "?"} Mb/s` : "No Interface";
+    const top = n.speed || 1000, h = n.history.slice(-60);
+    if (h.length > 1) {
+      const pts = h.map((v, i) => [i * 300 / 59 + (60 - h.length) * 300 / 59, 4 + 62 * (1 - Math.min(v / top, 1))]);
+      const d = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+      $("ovSpark").setAttribute("d", d); $("ovSparkFill").setAttribute("d", d + ` L300 70 L${pts[0][0].toFixed(1)} 70 Z`);
+    }
+  }
+  // completed
+  $("ovToday").textContent = histToday; $("ovTotal").textContent = `${histRows.length} in Total · ${c.completed} This Session`;
+  const rec = $("ovRecent"); rec.textContent = "";
+  for (const r of histRows.slice(0, 4)) {
+    const row = el("div", "rrow"); row.append(el("span", null, r.ip), el("span", null, new Date(r.completed_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + (r.minutes ? ` · ${r.minutes} Min` : "")));
+    rec.append(row);
+  }
+  // events
+  const evb = $("ovEvents"); evb.textContent = "";
+  if (!ovEvents.length) evb.append(el("div", "ov-empty", "Nothing Yet."));
+  for (const e of ovEvents) { const row = el("div", "ev " + e.level); row.append(el("span", "t", e.ts), el("span", "d"), el("span", "m", e.msg)); evb.append(row); }
+  // setup
+  const cf = s.config || {}, ssh = s.jobs.filter(j => j.ssh && j.running).length;
+  const kv = [["Target", s.target], ["Subnet", `${s.subnet} · Every ${s.interval}s`], ["Engine", `${s.engine_label} · ${s.parallel} at Once`],
+    ["TFTP", s.tftp_label], ["Retries", cf.retries != null ? `${cf.retries} Automatic` : "-"], ["Reboot Grace", cf.grace != null ? `${cf.grace} s` : "-"],
+    ["Auto-Clear", cf.done_evict ? `${cf.done_evict} s After Done` : "Never"], ["MAC Filter", s.mac_prefixes === "any" ? "Every Device" : (s.mac_prefixes || "-")],
+    ["Ignored Devices", (s.others || []).length], ["Processes", `${s.jobs.filter(j => j.running && !j.ssh).length} Running · ${ssh} SSH`]];
+  const su = $("ovSetup"); su.textContent = "";
+  for (const [k, v] of kv) su.append(el("span", null, k), el("b", null, String(v)));
+}
+$("ovSettings").onclick = () => openSettings(true);
+document.querySelectorAll(".ov-link[data-go]").forEach(a => a.onclick = () => showPage(a.dataset.go));
+
+// ---------- main tabs ----------
+const PAGES = [...document.querySelectorAll("#mainnav button")].map(b => b.dataset.page);
+function showPage(id) {
+  if (!PAGES.includes(id)) id = PAGES[0];
+  for (const b of document.querySelectorAll("#mainnav button")) {
+    const on = b.dataset.page === id;
+    b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; $(b.dataset.page).classList.toggle("on", on);
+  }
+  if (location.hash.slice(1) !== id) history.replaceState(null, "", "#" + id);
+  panes.forEach(fitPane);
+  const mt = $("netMeter"); mt.style.backgroundSize = mt.parentElement.clientWidth + "px 100%";
+}
+$("mainnav").onclick = (e) => { const b = e.target.closest("button"); if (b) showPage(b.dataset.page); };
+$("mainnav").onkeydown = (e) => {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!step) return;
+  const b = document.querySelectorAll("#mainnav button"), i = PAGES.findIndex(p => $(p).classList.contains("on"));
+  const n = (i + step + b.length) % b.length; showPage(PAGES[n]); b[n].focus();
+};
+document.addEventListener("keydown", (e) => {   // 1-7 switch tabs, except while typing
+  if (/^[1-7]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))
+    showPage(PAGES[e.key - 1]);
+});
+window.addEventListener("hashchange", () => { if (PAGES.includes(location.hash.slice(1))) showPage(location.hash.slice(1)); });
+showPage(location.hash.slice(1));
+
+// ---------- completed boards ----------
+let histN = null;
+async function loadHistory(n) {
+  histN = n;
+  try {
+    const h = await (await fetch("/api/completed")).json(), tb = $("histBody"); tb.textContent = "";
+    histRows = h.rows; histToday = h.today;
+    $("histEmpty").style.display = h.rows.length ? "none" : ""; $("cDone").textContent = h.rows.length || "";
+    $("histTitle").textContent = `${h.today} Today · ${h.rows.length} in Total · Newest First`;
+    const perDay = {}; for (const r of h.rows) { const k = r.completed_at.slice(0, 10); perDay[k] = (perDay[k] || 0) + 1; }
+    let day = "";
+    for (const r of h.rows) {
+      const d = r.completed_at.slice(0, 10);
+      if (d !== day) {
+        day = d; const tr = el("tr", "day"), td = el("td", null, new Date(d + "T12:00").toLocaleDateString([], { weekday: "long", month: "long",
+          day: "numeric", year: "numeric" }) + ` · ${perDay[d]} Board${perDay[d] > 1 ? "s" : ""}`);
+        td.colSpan = 8; tr.append(td); tb.append(tr);
+      }
+      const tm = (x) => x ? new Date(x).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "-";
+      const tr = el("tr"); tr.title = r.note || "";
+      for (const v of [tm(r.completed_at) + (r.note ? " *" : ""), r.ip, r.mac || "-", (r.from_version ? r.from_version + " → " : "") + r.to_version,
+        tm(r.started_at), r.minutes ? r.minutes + " Min" : "-", r.attempts || "-"]) tr.append(el("td", "mono", v));
+      const cn = el("td"); cn.dataset.mac = r.mac; tr.append(cn);
+      tb.append(tr);
+    }
+    renderCards(lastCards, true);
+  } catch (e) { histN = null; }
+}
+
+// ---------- connect to an upgraded card ----------
+let lastCards = [], cardsKey = "";
+function connectBtn(c) {
+  const b = el("button", "evict retry", "Connect"); b.type = "button"; b.title = `Open SSH to ${c.ip}`;
+  b.onclick = (e) => { e.stopPropagation(); connectCard(c); };
+  return b;
+}
+async function connectCard(c) {
+  const r = await fetch("/api/cards/connect", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: c.key }) });
+  const o = await r.json().catch(() => ({}));
+  if (!r.ok) { toast("error", "Not Connected", o.error || "Unknown Error"); return; }
+  openPane(o.job, true); showPage("processes"); const p = panes.get(o.job);
+  p.win.scrollIntoView({ behavior: "smooth", block: "center" }); p.term.focus();
+}
+function renderCards(cards, force) {
+  lastCards = cards || [];
+  const k = JSON.stringify(lastCards); if (k === cardsKey && !force) return;
+  cardsKey = k; $("cardsEmpty").style.display = lastCards.length ? "none" : ""; $("cCards").textContent = lastCards.length || "";
+  const box = $("cards"); box.textContent = "";
+  for (const c of lastCards) {
+    const tr = el("tr"), b = el("td"); b.append(connectBtn(c));
+    tr.append(el("td", "mono", c.ip), el("td", "mono muted", c.mac || "-"), el("td", "mono", c.firmware), b); box.append(tr);
+  }
+  const by = new Map(lastCards.map(c => [c.mac, c]));
+  for (const td of document.querySelectorAll("#histBody td[data-mac]")) {
+    td.textContent = ""; const c = td.dataset.mac && by.get(td.dataset.mac);
+    td.append(c ? connectBtn(c) : el("span", "muted sub2", "Offline"));
+  }
+}
+
+// ---------- notifications ----------
+const NKEY = "mbu-notify";
+const nPref = Object.assign({ on: false, done: true, err: true, all: true, sound: true }, JSON.parse(localStorage.getItem(NKEY) || "{}"));
+const canNotify = () => "Notification" in window && window.isSecureContext;
+let unseen = 0, baseTitle = document.title, audioCtx = null, wasBusy = false;
+function saveN() { localStorage.setItem(NKEY, JSON.stringify(nPref)); renderNotify(); }
+function renderNotify() {
+  $("nOn").checked = nPref.on; $("nDone").checked = nPref.done; $("nErr").checked = nPref.err;
+  $("nAll").checked = nPref.all; $("nSound").checked = nPref.sound;
+  for (const id of ["nDone", "nErr", "nAll", "nSound"]) $(id).disabled = !nPref.on;
+  $("bellBtn").classList.toggle("on", nPref.on);
+  const st = $("notifyStatus"), how = $("notifyHow"); how.textContent = "";
+  if (!("Notification" in window)) { st.className = "status warn"; st.textContent = "This Browser Has No Notification Support - Sound and Tab Title Only."; }
+  else if (!window.isSecureContext) {
+    st.className = "status warn"; st.textContent = "Desktop Pop-Ups Need HTTPS or localhost - Sound and Tab Title Only.";
+    how.append("To get desktop pop-ups from this computer: start the upgrader with ", el("code", null, "--web-https"),
+      " and open ", el("code", null, "https://" + location.host), " (accept the certificate warning once), or open it via ",
+      el("code", null, "ssh -L " + location.port + ":localhost:" + location.port + " <host>"), " and use ", el("code", null, "http://localhost:" + location.port), ".");
+  } else if (Notification.permission === "denied") {
+    st.className = "status warn"; st.textContent = "Blocked by the Browser - Allow Notifications for This Site in the Address Bar.";
+  } else if (Notification.permission === "granted") {
+    st.className = "status ok"; st.textContent = nPref.on ? "On - Desktop Pop-Ups Enabled" : "Allowed - Turn On Below";
+  } else { st.className = "status"; st.textContent = "Turn On to Allow Desktop Pop-Ups"; }
+}
+async function enableNotify(on) {
+  nPref.on = on;
+  if (on) {
+    try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch (e) {}
+    if (canNotify() && Notification.permission === "default") await Notification.requestPermission();
+  }
+  saveN();
+}
+function chime(bad) {
+  if (!nPref.sound || !audioCtx) return;
+  const t = audioCtx.currentTime, notes = bad ? [440, 330] : [660, 880, 1320];
+  notes.forEach((f, i) => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine"; o.frequency.value = f; o.connect(g); g.connect(audioCtx.destination);
+    g.gain.setValueAtTime(0.0001, t + i * 0.14); g.gain.exponentialRampToValueAtTime(0.18, t + i * 0.14 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.14 + 0.35); o.start(t + i * 0.14); o.stop(t + i * 0.14 + 0.4);
+  });
+}
+function notify(title, body, tag, bad) {
+  if (!nPref.on) return;
+  chime(bad);
+  if (document.hidden) { unseen++; document.title = `(${unseen}) ${bad ? "⚠" : "✓"} ${title} - ${baseTitle}`; }
+  if (canNotify() && Notification.permission === "granted") {
+    try {
+      const n = new Notification(title, { body, tag, icon: "/assets/logo.svg", badge: "/assets/logo.svg", renotify: true });
+      n.onclick = () => { window.focus(); n.close(); };
+    } catch (e) {}
+  }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { unseen = 0; document.title = baseTitle; } });
+function notifyEvent(e) {      // called for every new event after the first load
+  const m = e.msg.match(/^(\d+\.\d+\.\d+\.\d+)/), ip = m ? m[1] : "";
+  const text = e.msg.replace(/^\S+ \([0-9a-f:]+\):\s*/i, "");
+  if (e.level === "done" && nPref.done) notify(`Board ${ip} Complete`, text, "done-" + ip, false);
+  else if (e.level === "error" && nPref.err) notify(ip ? `Problem on ${ip}` : "Problem", text, "err-" + (ip || e.seq), true);
+}
+function notifyBatch(c) {
+  const busy = (c.flashing || 0) + (c.queued || 0) + (c.verifying || 0) > 0;
+  if (wasBusy && !busy && nPref.all)
+    notify("All Boards Finished", `${c.completed || 0} Completed · ${c.failed || 0} Failed - Safe to Unplug Completed Boards.`, "all", (c.failed || 0) > 0);
+  wasBusy = busy;
+}
+$("bellBtn").onclick = (e) => { e.stopPropagation(); $("notifyPop").classList.toggle("open"); renderNotify(); };
+document.addEventListener("click", (e) => { if (!$("notifyPop").contains(e.target) && e.target !== $("bellBtn")) $("notifyPop").classList.remove("open"); });
+$("nOn").onchange = () => enableNotify($("nOn").checked);
+for (const [id, k] of [["nDone", "done"], ["nErr", "err"], ["nAll", "all"], ["nSound", "sound"]]) $(id).onchange = () => { nPref[k] = $(id).checked; saveN(); };
+$("nTest").onclick = async () => {
+  if (!nPref.on) await enableNotify(true);
+  notify("Test Notification", "Notifications Are Working. You Will Be Told When Each Board Completes.", "test", false);
+  if (!(canNotify() && Notification.permission === "granted")) toast("info", "Test Notification", "Desktop Pop-Ups Are Unavailable Here - You Got the Sound and Tab-Title Alert Instead.");
+};
+renderNotify();
+// a browser only allows sound after a click: unlock audio on the first interaction if notifications are on
+document.addEventListener("pointerdown", () => { if (nPref.on && !audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } }, { once: true });
+
+// ---------- live output for every open terminal (one long poll; browsers allow only a few connections) ----------
+let streamCtl = null, streamGen = 0;
+function restartStream() { streamGen++; if (streamCtl) streamCtl.abort(); streamLoop(streamGen); }
+async function streamLoop(gen) {
+  while (gen === streamGen && panes.size) {
+    const ctl = streamCtl = new AbortController(), jobs = {};
+    for (const p of panes.values()) jobs[p.id] = [p.next, p.running];
+    try {
+      const r = await fetch("/api/stream", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobs }), signal: ctl.signal });
+      if (!r.ok) throw new Error(r.status);
+      const o = await r.json(); if (gen !== streamGen) return;
+      for (const [id, x] of Object.entries(o)) {
+        const p = panes.get(+id); if (!p) continue;
+        if (x.gone) { closePane(+id); continue; }
+        p.next = x.next; p.running = x.job.running; p.term.options.disableStdin = !p.running; p.term.options.cursorBlink = p.running;
+        p.title.textContent = `${x.job.name} · ${x.job.status_label} · ${x.job.log}`;
+        p.term.write(Uint8Array.from(atob(x.data), c => c.charCodeAt(0)), () => { p.replay = false; });
+      }
+      await new Promise(f => setTimeout(f, 15));                          // merge bursts
+    } catch (e) {
+      if (gen !== streamGen) return;
+      await new Promise(f => setTimeout(f, 1500));
+    }
+  }
+}
+
+async function pollState() {
+  try {
+    const r = await fetch(`/api/state?since=${eventSeq}`);
+    const s = await r.json(); render(s);
+    $("offline").style.display = "none"; $("chipLive").firstChild.className = "dot ok"; $("chipLive").lastChild.textContent = "Live";
+  } catch (e) {
+    $("offline").style.display = "block"; $("chipLive").firstChild.className = "dot bad"; $("chipLive").lastChild.textContent = "Offline";
+  }
+}
+pollState(); setInterval(pollState, 1000); 
+</script>
+</body>
+</html>

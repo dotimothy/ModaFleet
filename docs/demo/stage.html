@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ModaFleet Demo Stage</title>
+<!-- Recording stage for the README GIF: an animated bench (left) next to the live demo dashboard (right).
+     record.py loads this page, passes it the demo schedule and feeds it /api/state once per poll. -->
+<style>
+  :root{--bg:#05070a;--surface:#0c1118;--border:#1c2633;--text:#e8eef5;--text2:#9fb0c2;--text3:#64748b;--accent:#15c9a8;
+    --spec:linear-gradient(90deg,#15c9a8,#7bc043,#5a9df0,#e07b39)}
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%;background:var(--bg);color:var(--text);font-family:"Inter",system-ui,sans-serif;overflow:hidden}
+  body{display:flex}
+  #bench{position:relative;width:480px;flex:none;border-right:1px solid var(--border);
+    background:radial-gradient(600px 400px at 30% 0%,rgba(21,201,168,.10),transparent 70%),var(--bg)}
+  .eyebrow{font:600 12px/1 "JetBrains Mono",monospace;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+  #head{position:absolute;left:32px;top:30px;right:28px}
+  #head h1{font-size:25px;line-height:1.2;margin-top:10px;letter-spacing:-.01em}
+  #head h1 span{background:var(--spec);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #head p{margin-top:8px;color:var(--text2);font-size:13.5px;line-height:1.45}
+  svg#wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .box{position:absolute;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+  #host{left:135px;top:166px;width:210px;height:62px;display:flex;align-items:center;gap:12px;padding:0 14px}
+  #host svg{flex:none}
+  #host b{font-size:13px;display:block} #host small{font:11px "JetBrains Mono",monospace;color:var(--text3)}
+  #switch{left:24px;top:292px;width:432px;height:58px;padding:9px 14px;background:#0f151e}
+  #switch .lbl{font:600 10px "JetBrains Mono",monospace;color:var(--text3);letter-spacing:.08em}
+  .port{position:absolute;top:24px;width:30px;height:24px;margin-left:-15px;border-radius:4px;background:#05070a;border:1px solid #2a3647}
+  .port i{position:absolute;top:3px;width:5px;height:5px;border-radius:50%;background:#1d2733}
+  .port i.a{left:4px} .port i.b{right:4px}
+  .port.on i.a{background:#35c489;box-shadow:0 0 6px #35c489}
+  .port.busy i.b{background:#e0a339;box-shadow:0 0 6px #e0a339;animation:blink .18s steps(2) infinite}
+  @keyframes blink{50%{opacity:.15}}
+  .board{position:absolute;top:470px;width:74px;margin-left:-37px;transition:transform .9s cubic-bezier(.2,.8,.2,1),opacity .6s;
+    transform:translateY(380px);opacity:0}
+  .board.in{transform:none;opacity:1}
+  .pcb{height:92px;border-radius:9px;background:linear-gradient(160deg,#123326,#0b1f18);border:1px solid #1f5a43;position:relative;overflow:hidden}
+  .pcb .chip{position:absolute;left:18px;top:26px;width:36px;height:36px;border-radius:5px;background:#0b0f14;border:1px solid #2e3b4a;
+    display:grid;place-items:center;font:700 7px "JetBrains Mono",monospace;color:#7fe3cf}
+  .pcb .rj{position:absolute;left:25px;top:-1px;width:24px;height:14px;background:#c9d2dc;border-radius:0 0 3px 3px}
+  .pcb .led{position:absolute;right:8px;bottom:8px;width:6px;height:6px;border-radius:50%;background:#1d2733}
+  .board.flashing .led{background:#e0a339;box-shadow:0 0 7px #e0a339;animation:blink .5s steps(2) infinite}
+  .board.done .led{background:#35c489;box-shadow:0 0 7px #35c489}
+  .pcb.other{background:linear-gradient(160deg,#20242c,#14171d);border-color:#353c48}
+  .pcb.other .chip{color:#9aa4b2}
+  .ip{margin-top:7px;font:600 11px "JetBrains Mono",monospace;text-align:center}
+  .st{margin-top:5px;font:600 10.5px "JetBrains Mono",monospace;text-align:center;color:var(--text2);height:14px;white-space:nowrap}
+  .bar{margin:5px 6px 0;height:4px;border-radius:9px;background:#18212c;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:var(--spec);background-size:72px 100%;transition:width .5s}
+  .board.done .st{color:#35c489} .board.flashing .st{color:#e0a339} .board.other .st{color:var(--text3)}
+  .hand{position:absolute;font-size:30px;transition:transform .9s cubic-bezier(.2,.8,.2,1),opacity .4s;opacity:0;pointer-events:none}
+  #caption{position:absolute;left:32px;right:28px;top:660px;font-size:14px;color:var(--text2);line-height:1.5;min-height:40px}
+  #caption b{color:var(--text)}
+  #dash{flex:1;position:relative;overflow:hidden}
+  #dash iframe{position:absolute;left:0;top:0;width:1200px;height:1125px;border:0;transform:scale(.8);transform-origin:0 0}
+</style>
+</head>
+<body>
+<div id="bench">
+  <div id="head">
+    <div class="eyebrow">ModaFleet · Demo</div>
+    <h1>Plug In a Modalix.<br><span>It Upgrades Itself.</span></h1>
+    <p>Every board on the network is found, checked and flashed to 3.0.1 in parallel. Unplug it when it says Done.</p>
+  </div>
+  <svg id="wires"></svg>
+  <div class="box" id="host">
+    <svg width="34" height="30" viewBox="0 0 34 30" fill="none" stroke="#15c9a8" stroke-width="1.8"><rect x="2" y="2" width="30" height="19" rx="2"/><path d="M11 28h12M17 21v7"/></svg>
+    <div><b>ModaFleet Host</b><small>10.42.0.1 · 1 GbE</small></div>
+  </div>
+  <div class="box" id="switch"><div class="lbl">GIGABIT SWITCH</div></div>
+  <div id="boards"></div>
+  <div id="caption"></div>
+</div>
+<div id="dash"><iframe id="frame"></iframe></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const PORTS = [72, 156, 240, 324, 408];          // x of each switch port inside #bench
+const SW_X = 24, PORT_Y = 292 + 24 + 24, BOARD_Y = 470;
+const NS = "http://www.w3.org/2000/svg";
+let cfg = null, boards = {}, lastState = null;
+
+function wire(x1, y1, x2, y2, cls) {
+  const p = document.createElementNS(NS, "path");
+  const my = (y1 + y2) / 2;
+  p.setAttribute("d", `M${x1} ${y1} C${x1} ${my} ${x2} ${my} ${x2} ${y2}`);
+  p.setAttribute("fill", "none"); p.setAttribute("stroke", cls === "host" ? "#2c7d6d" : "#3b82c4");
+  p.setAttribute("stroke-width", "3"); p.setAttribute("stroke-linecap", "round");
+  $("wires").append(p);
+  const len = p.getTotalLength(); p.style.strokeDasharray = len; p.style.strokeDashoffset = len;
+  p.style.transition = "stroke-dashoffset .7s ease"; return p;
+}
+function setup(c) {
+  cfg = c;
+  $("frame").src = c.url;
+  for (let i = 0; i < PORTS.length; i++) {
+    const p = document.createElement("div"); p.className = "port"; p.id = "port" + i;
+    p.style.left = (PORTS[i] - SW_X) + "px"; p.innerHTML = "<i class=a></i><i class=b></i>"; $("switch").append(p);
+  }
+  const h = wire(240, 228, 240, 292, "host"); requestAnimationFrame(() => h.style.strokeDashoffset = 0);
+  c.schedule.forEach((e, i) => {
+    const x = PORTS[i], el = document.createElement("div");
+    const other = !e.fw;
+    el.className = "board" + (other ? " other" : ""); el.style.left = x + "px";
+    el.innerHTML = `<div class="pcb${other ? " other" : ""}"><div class="rj"></div><div class="chip">${other ? "NET<br>GEAR" : "ML<br>SoC"}</div><div class="led"></div></div>
+      <div class="ip">.${e.ip.split(".")[3]}</div><div class="st"></div><div class="bar"><i></i></div>`;
+    $("boards").append(el);
+    boards[e.ip] = { e, i, x, el, wire: null, state: "away", plugAt: c.t0 + e.t - 1.2, doneAt: null };
+  });
+  setInterval(tick, 100);
+}
+function caption(html) { if ($("caption").innerHTML !== html) $("caption").innerHTML = html; }
+function plug(b) {
+  b.state = "in"; b.el.classList.add("in");
+  setTimeout(() => { b.wire = wire(b.x, BOARD_Y, b.x, PORT_Y); requestAnimationFrame(() => b.wire.style.strokeDashoffset = 0); }, 650);
+  setTimeout(() => $("port" + b.i).classList.add("on"), 1250);
+  caption(b.e.fw ? `<b>10.42.0.${b.e.ip.split(".")[3]} plugged in</b> - ModaFleet spots it within a scan and reads its firmware.`
+                 : `<b>A switch, not a Modalix</b> - it has no SiMa.ai MAC, so it is listed under Other Devices and ignored.`);
+}
+function unplug(b) {
+  b.state = "gone";
+  if (b.wire) b.wire.style.strokeDashoffset = b.wire.getTotalLength();
+  $("port" + b.i).classList.remove("on", "busy");
+  setTimeout(() => b.el.classList.remove("in"), 500);
+  caption(`<b>10.42.0.${b.e.ip.split(".")[3]} unplugged</b> - its row clears itself; the next board can go in.`);
+}
+function tick() {
+  const now = Date.now() / 1000;
+  const mod = Object.values(boards).filter(b => b.e.fw && b.e.fw.startsWith("2."));
+  if (mod.length && mod.every(b => b.state === "gone"))
+    caption("<b>Every board is on 3.0.1.</b> No commands typed - just plug in, wait for Done, unplug.");
+  for (const b of Object.values(boards)) {
+    if (b.state === "away" && now >= b.plugAt) plug(b);
+    if (b.state === "in" && b.doneAt && now >= b.doneAt + cfg.unplug + 0.6) unplug(b);
+  }
+}
+function update(s) {                               // called by record.py with /api/state
+  lastState = s;
+  const byIp = Object.fromEntries(s.devices.map(d => [d.ip, d]));
+  for (const b of Object.values(boards)) {
+    if (b.state !== "in") continue;
+    const d = byIp[b.e.ip], st = b.el.querySelector(".st"), bar = b.el.querySelector(".bar i");
+    if (!b.e.fw) { st.textContent = "Ignored"; continue; }
+    if (!d) continue;
+    const flashing = ["flashing", "verifying", "queued"].includes(d.state), done = d.state === "DONE" || d.state === "up-to-date";
+    b.el.classList.toggle("flashing", flashing); b.el.classList.toggle("done", done);
+    st.textContent = d.state === "flashing" ? `${Math.round(d.progress || 0)}%` : d.state_label;
+    bar.style.width = (d.progress || 0) + "%";
+    $("port" + b.i).classList.toggle("busy", d.tx_bps > 1e6 || (d.state === "flashing" && d.phase === "NetBoot"));
+    if (done && !b.doneAt) {
+      b.doneAt = Date.now() / 1000;
+      caption(d.state === "DONE" ? `<b>.${b.e.ip.split(".")[3]} is Done</b> - now on 3.0.1, verified after the reboot. Safe to unplug.`
+                                 : `<b>.${b.e.ip.split(".")[3]} is already on 3.0.1</b> - nothing to do, safe to unplug.`);
+    }
+    if (d.state === "flashing" && !b.capFlash) {
+      b.capFlash = true;
+      caption(`<b>.${b.e.ip.split(".")[3]} is flashing</b> - NetBoot, image copy at full gigabit, eMMC write. Several boards run in parallel.`);
+    }
+  }
+}
+</script>
+</body>
+</html>

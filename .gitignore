@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Per-machine data: run logs, completed-board history (has board MACs), saved settings,
+# learned timings and the self-signed HTTPS certificate
+logs/
+completed.csv
+settings.json
+.cache/
+
+# editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
