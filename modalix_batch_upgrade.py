@@ -300,6 +300,8 @@ SETTINGS = [
     ("keep_unplugged", "Keep Unplugged Rows (s)", "int", 0, 3600, "How Long Greyed-Out Rows Stay"),
     ("verify_timeout", "Verify Timeout (s)", "int", 60, 7200, "Wait for the Board to Boot the New Firmware"),
     ("netboot_timeout", "NetBoot Timeout (s)", "int", 60, 7200, "Wait for a Board to Come Up in NetBoot"),
+    ("stall_timeout", "Stalled Flash Timeout (s)", "int", 0, 3600,
+     "Stop and Retry a Flash Whose Progress Has Not Moved This Long (0 = Never)"),
     ("min_version", "Minimum Source Version", "version", None, None, "Boards Below This Need 'sima-cli update'"),
     ("allow_older", "Allow Older Boards", "bool", None, None, "Also Flash Boards Below the Minimum Version"),
     ("mac_prefixes", "Modalix MAC Prefixes", "macs", None, None,
@@ -713,6 +715,7 @@ class FlashProgress:
         self.next_line = 0
         self.upload_main = False     # uploading the eMMC image (not the small tRoot blob)
         self.image = None
+        self.moved = self.phase_t    # last time the flash really advanced (not a spinner, not a clock)
 
     def _enter(self, phase):
         if PHASE_ORDER.index(phase) > PHASE_ORDER.index(self.phase):
@@ -722,8 +725,15 @@ class FlashProgress:
     def feed(self, job):
         start, lines, partial, total = job.buf.since(self.next_line)
         self.next_line = total
+        before = (self.phase, self.sub)
         for line in lines + ([partial] if partial else []):
             self._line(line)
+            # upload / write move by their percentage (dd repeats its byte count while stalled); the other
+            # phases by any real output line (a lone spinner character does not count)
+            if self.phase not in ("upload", "write") and len(line.strip()) > 3:
+                self.moved = time.time()
+        if (self.phase, self.sub) != before:
+            self.moved = time.time()
         if self.phase == "netboot":
             self.sub = max(self.sub, min(0.95, (time.time() - self.phase_t) / NETBOOT_EST_S))
 
@@ -757,6 +767,13 @@ class FlashProgress:
         if "flash completed" in low or "flash complete" in low:
             self._enter("finalize")
             self.sub = 1.0
+
+    def stalled_for(self):
+        """Seconds without real progress, counted only once the board is up in NetBoot (NetBoot itself has
+        its own timeout inside the flash job)."""
+        if self.phase in ("setup", "netboot"):
+            return 0
+        return time.time() - self.moved
 
     def verifying(self, since_flash_end):
         self._enter("verify")
@@ -1678,6 +1695,7 @@ class Manager:
         stamp = dt.datetime.now().strftime("%H%M%S")
         logname = f"flash-{d.ip}-{(d.mac or 'nomac').replace(':', '')}-{stamp}.log"
         d.state, d.note = FLASHING, "starting..."
+        d.stall_why = None
         d.flash_start, d.went_offline = time.time(), False
         d.flash_bytes, d.flash_active_s, d.peak_bps = 0.0, 0, 0.0
         d.progress = FlashProgress(self.sizer, self.phase_times)
@@ -1781,8 +1799,11 @@ class Manager:
                                    f"peak {fmt_rate(d.peak_bps)} ({avg / (link * 1e6):.0%} of the "
                                    f"{link} Mb/s link)")
             else:
+                why = getattr(d, "stall_why", None)
+                d.stall_why = None
                 last = [ln for ln in job.buf.snapshot()[-12:] if ln.strip() and not ln.startswith("[process")]
-                self._retry_or_fail(d, f"flash failed ({job.status()}): {last[-1].strip()[:120] if last else '?'}")
+                self._retry_or_fail(d, why or f"flash failed ({job.status()}): "
+                                              f"{last[-1].strip()[:120] if last else '?'}")
 
     # ---------------------------------------------------------------- scanning
     def scan_once(self):
@@ -1881,6 +1902,19 @@ class Manager:
                         f"auto-evicted {self.a.done_evict} s after completion (firmware {d.version_raw}) - "
                         f"ignored until it is unplugged and plugged back in"))
                     continue
+                if (d.state == FLASHING and d.progress is not None and self.a.stall_timeout > 0
+                        and not getattr(d, "stall_why", None)
+                        and d.progress.stalled_for() > self.a.stall_timeout):
+                    job = next((j for j in reversed(d.jobs) if j.running), None)
+                    if job:
+                        idle = int(d.progress.stalled_for())
+                        idle = f"{idle // 60} min {idle % 60} s" if idle >= 60 else f"{idle} s"
+                        d.stall_why = (f"flash stalled in {d.progress.label()} - no progress for "
+                                       f"{idle} (board reset mid-flash, or "
+                                       f"a dead SSH session?)")
+                        self.dev_event(d, d.stall_why + " - stopping it and retrying", "warn")
+                        job.signal(signal.SIGTERM)
+                        threading.Timer(15, lambda j=job: j.running and j.signal(signal.SIGKILL)).start()
                 if d.state == VERIFYING:
                     if now > d.verify_deadline:
                         self._retry_or_fail(d, f"not back on {self.a.target} after "
@@ -3004,6 +3038,9 @@ def build_parser():
                          "before it counts as unplugged (default 360)")
     ap.add_argument("--netboot-timeout", type=int, default=900,
                     help="seconds to wait for a board to come up in NetBoot")
+    ap.add_argument("--stall-timeout", type=int, default=300,
+                    help="stop and retry a flash whose upload / eMMC write has not moved for this many seconds "
+                         "(e.g. the board reset mid-write and the SSH session hangs); 0 = never")
     ap.add_argument("--verify-timeout", type=int, default=1200,
                     help="seconds to wait for the board to come back on the new firmware")
     ap.add_argument("--done-evict", type=int, default=60,

@@ -135,6 +135,12 @@ def fake_flash():
         done = raw * i // steps
         say(f"↦ {done} bytes ({done / 1e9:.1f} GB, {done / 2**30:.1f} GiB) copied, {i * 0.5:.0f} s, 540 MB/s")
         time.sleep(FLASH_S["write"] / steps)
+        mark = os.path.join(tempfile.gettempdir(), f"modafleet-demo-stall-{ip}-{os.getppid()}")
+        if i == 8 and os.environ.get("MODAFLEET_DEMO_STALL") == ip and not os.path.exists(mark):
+            open(mark, "w").close()                 # once: the board "resets", the session hangs, a spinner keeps going
+            while True:
+                for c in "|/-\\":
+                    say(c, end="\r"); time.sleep(0.5)
     say("🚀 Running on remote: Finalizing eMMC partitions")
     time.sleep(0.6)
     say("↦ eMMC partition table repaired and refreshed.")

@@ -145,6 +145,7 @@ Every option can also be changed live in Settings (except the ones marked *start
 | `--target` | `3.0.1` | Firmware to install (*start only*) |
 | `--parallel` | `8` | Boards flashed at the same time |
 | `--retries` | `2` | Automatic retries after a failed flash or verification |
+| `--stall-timeout` | `300` | Seconds a flash's upload / eMMC write may stand still before it is stopped and retried, e.g. when the board reset mid-write and the SSH session hangs (`0` = never) |
 | `--missing-timeout` | `360` | Seconds a flashing / rebooting board may be off the network before it counts as unplugged |
 | `--done-evict` | `60` | Seconds after Done / Up to Date before the row clears itself (`0` = never) |
 | `--mac-prefixes` | `68:e1:54` | Only these MAC prefixes are treated as boards (`any` = every device) |
@@ -193,6 +194,7 @@ All next to the script, and all ignored by git:
 | *Login Failed* | Wrong `--user` / `--password`. Change it in Settings; the board is retried |
 | *Needs 2.1.3* | The guide starts from 2.1.3: run `sima-cli update` on the board first, or start with `--allow-older` |
 | *Failed* after retries | Open its process (Boards → click the row) to see the error, power-cycle the board, then Retry |
+| A flash sits at the same % for minutes | The board probably reset mid-write and the SSH session hung. After `--stall-timeout` (5 min) it is stopped and retried by itself; the retry goes straight to the eMMC write if the board is still in NetBoot. If it keeps happening on one board, check its power supply and cable |
 | A board says 3.0.1 but misbehaves | Reflash it: a full NetBoot + flash from scratch, whatever it runs now |
 | A device that isn't a board shows up | It is under *Other Devices* if its MAC isn't SiMa.ai's. Otherwise Evict it, or set `--mac-prefixes` |
 | Slow image copies | Check the *Link* column and the Network tab: the host and every board should be on 1 Gb/s |
