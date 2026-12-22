@@ -926,7 +926,9 @@ function renderTabs() {
   }
 }
 
+let lastTarget = "the Target Firmware";
 function render(s) {
+  lastTarget = s.target || lastTarget;
   $("chipNet").textContent = `${s.subnet} · Every ${s.interval}s`;
   const tf = $("chipTftp"); tf.lastChild.textContent = "TFTP " + s.tftp_label;
   tf.firstChild.className = "dot " + (s.tftp === "ready" ? "ok" : /STOPPED/.test(s.tftp) ? "bad" : /prepar|start/.test(s.tftp) ? "busy" : "");
@@ -1019,6 +1021,7 @@ function render(s) {
     xb.onclick = (e) => { e.stopPropagation(); evict(d); };
     const card = (s.connectable || []).find(c => c.key === d.key);
     if (card) ev.append(connectBtn(card));
+    if (d.can_reflash) ev.append(reflashBtn(d));
     if (d.can_retry) {
       const rb = el("button", "evict retry", "Retry"); rb.type = "button"; rb.title = "Try This Board Again";
       rb.onclick = (e) => { e.stopPropagation(); retryBoard(d); };
@@ -1062,6 +1065,21 @@ async function retryBoard(d) {
     body: JSON.stringify({ key: d.key }) });
   const o = await r.json().catch(() => ({}));
   if (!r.ok) toast("error", "Not Retried", o.error || "Unknown Error");
+}
+function reflashBtn(d) {
+  const b = el("button", "evict", "Reflash"); b.type = "button";
+  b.title = "Force a Full Reflash of This Board (NetBoot + Flash, About 10 Minutes), Whatever Firmware It Runs";
+  b.onclick = (e) => { e.stopPropagation(); reflashBoard(d); };
+  return b;
+}
+async function reflashBoard(d) {
+  if (!confirm(`Reflash ${d.ip}${d.mac ? " (" + d.mac + ")" : ""}?\n\nIt Is Flashed Again From Scratch With ${lastTarget} (NetBoot + eMMC Write, `
+               + `About 10 Minutes), Even If It Already Runs It. Do Not Unplug It Until It Says Done.`)) return;
+  const r = await fetch("/api/devices/reflash", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: d.key }) });
+  const o = await r.json().catch(() => ({}));
+  if (!r.ok) toast("error", "Not Reflashed", o.error || "Unknown Error");
+  else toast("flash", "Reflash Queued", `${d.ip} Will Be Flashed Again - Do Not Unplug It.`);
 }
 async function evict(d) {
   const flashing = d.state === "flashing";
@@ -1366,7 +1384,7 @@ function renderCards(cards, force) {
   cardsKey = k; $("cardsEmpty").style.display = lastCards.length ? "none" : ""; $("cCards").textContent = lastCards.length || "";
   const box = $("cards"); box.textContent = "";
   for (const c of lastCards) {
-    const tr = el("tr"), b = el("td"); b.append(connectBtn(c));
+    const tr = el("tr"), b = el("td"); b.append(connectBtn(c), " ", reflashBtn(c));
     tr.append(el("td", "mono", c.ip), el("td", "mono muted", c.mac || "-"), el("td", "mono", c.firmware), b); box.append(tr);
   }
   const by = new Map(lastCards.map(c => [c.mac, c]));

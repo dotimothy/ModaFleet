@@ -56,6 +56,7 @@ and runs it for every board that shows up:
 3. **Flash.** The board is queued and flashed through NetBoot: U-Boot boots from this host over TFTP, then the eMMC image is copied and written. Up to 8 boards flash at once by default.
 4. **Verify.** After the reboot, ModaFleet logs in again and confirms the board runs 3.0.1. Only then does it say **Done - Unplug Now**.
 5. **Retry.** A failed flash is retried automatically, twice by default. A board that drops off the network mid-flash is retried as soon as it is back.
+6. **Reflash, if needed.** Any board that isn't busy (Up to Date, Done, Failed, still in NetBoot) can be forced through a full NetBoot + flash again, even when it already runs 3.0.1: **Reflash** on its row or on the Connect tab, or `W` twice in the terminal.
 
 You can plug boards in and pull them out at any time. A finished board's row clears itself, and every completed board is
 recorded with its MAC, start and finish time, so you have a record of the batch.
@@ -85,7 +86,7 @@ Open `http://<this-computer>:8080` from any machine on the network. Everything i
 | Tab | What It Shows |
 |---|---|
 | **Overview** | Batch progress and estimated finish, the pipeline (Detected → Queued → Flashing → Verifying → Done), boards in progress, network use, recent completions, events and setup at a glance |
-| **Boards** | One row per board: state, progress %, phase, ETA, firmware, transfer rate and link speed. Retry or Evict from here. *Other Devices* lists what was ignored and why |
+| **Boards** | One row per board: state, progress %, phase, ETA, firmware, transfer rate and link speed. Retry, Reflash or Evict from here. *Other Devices* lists what was ignored and why |
 | **Processes** | The live output of every flash and of the TFTP server, as real terminals. Open several side by side |
 | **Connect** | Every upgraded board that is online, with a Connect button (see below) |
 | **Completed** | Every board ever completed, grouped by day, with Download CSV |
@@ -116,6 +117,7 @@ The same information without a browser, for SSH sessions and headless benches:
 | `Tab` | Next process |
 | `O` | Connect (SSH) to an upgraded board |
 | `F` / `X` | Retry the failed boards / evict the selected row (press twice) |
+| `W` | Force a reflash of the selected board, also on the Connect tab (press twice) |
 | `T` | The TFTP server's output (`R` restarts it if it stopped) |
 | `R` | Restart the dashboard. It waits for flashes in progress; press again to cancel |
 | `Ctrl+C` | Quit |
@@ -191,6 +193,7 @@ All next to the script, and all ignored by git:
 | *Login Failed* | Wrong `--user` / `--password`. Change it in Settings; the board is retried |
 | *Needs 2.1.3* | The guide starts from 2.1.3: run `sima-cli update` on the board first, or start with `--allow-older` |
 | *Failed* after retries | Open its process (Boards → click the row) to see the error, power-cycle the board, then Retry |
+| A board says 3.0.1 but misbehaves | Reflash it: a full NetBoot + flash from scratch, whatever it runs now |
 | A device that isn't a board shows up | It is under *Other Devices* if its MAC isn't SiMa.ai's. Otherwise Evict it, or set `--mac-prefixes` |
 | Slow image copies | Check the *Link* column and the Network tab: the host and every board should be on 1 Gb/s |
 | Quit by accident during a flash | Start again and power-cycle the board: a board left in NetBoot is recovered automatically |

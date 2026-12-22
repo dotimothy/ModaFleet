@@ -1296,6 +1296,7 @@ class Manager:
         self.server_job = None
         self.completed = 0
         self.failed_keys = set()         # boards whose last attempt failed (cleared once they complete)
+        self.forced = set()              # boards with a forced reflash pending: flashed even when already on 3.x
         self.attempts = {}               # key -> automatic retries used
         self.online = {}                 # key -> (ip, last time it answered), including evicted boards
         self.others = {}                 # key -> dict(ip, mac, vendor, reason, seen): not a Modalix, ignored
@@ -1362,6 +1363,7 @@ class Manager:
         self.failed_keys.discard(d.key)
         self.attempts.pop(d.key, None)
         self.interrupted.discard(d.key)
+        self.forced.discard(d.key)
         d.retrying = False
 
     def _begin_retry(self, d, delay, note):
@@ -1396,6 +1398,40 @@ class Manager:
             self.attempts.pop(key, None)
             self._begin_retry(d, 0, "manual retry - waiting for SSH")
             self.dev_event(d, f"manual retry ({source})")
+            return True, ""
+
+    REFLASHABLE = (UP_TO_DATE, DONE, FAILED, TOO_OLD, IN_NETBOOT)
+
+    def reflash(self, key, source="cli"):
+        """Force a full NetBoot + flash of a board, whatever firmware it runs (also one whose row was cleared)."""
+        if self.a.dry_run:
+            return False, "Dry Run - Nothing Is Flashed"
+        with self.lock:
+            d = self.devices.get(key)
+            if d is None:
+                ip, seen = self.online.get(key, (None, 0))
+                if ip is None or time.time() - seen > max(10, 3 * self.a.interval):
+                    return False, "That Board Is Not on the Network Right Now"
+                self.ignored.pop(key, None)                   # cleared / evicted: bring it back
+                d = Device(key, ip, key if ":" in key else None)
+                d.version_raw = self.upgraded.get(key)
+                self.devices[key] = d
+            if d.state in (FLASHING, VERIFYING, QUEUED):
+                return False, f"{d.ip} Is Already {state_label(d.state)}"
+            if d.state in (BOOTING, CHECKING):      # (also a cleared board just re-added): the check queues it
+                self.forced.add(key)
+                self.dev_event(d, f"forced reflash ({source}): queued to flash {self.a.target} again once it answers "
+                                  f"on SSH. Do NOT unplug.")
+                return True, ""
+            if d.state not in self.REFLASHABLE:
+                return False, f"{d.ip} Is {state_label(d.state)} - It Cannot Be Reflashed Right Now"
+            self.attempts.pop(key, None)
+            self.failed_keys.discard(key)
+            self.upgraded.pop(key, None)
+            self.forced.add(key)
+            d.done_at, d.retrying, d.progress = None, False, None
+            self._enqueue(d, f"forced reflash ({source}): firmware {d.version_raw or '?'} -> queued to flash "
+                             f"{self.a.target} again. Do NOT unplug.", recovery=d.state == IN_NETBOOT)
             return True, ""
 
     def eta_of(self, d):
@@ -1580,8 +1616,11 @@ class Manager:
                 d.state, d.note = FAILED, "cannot parse /etc/buildinfo"
                 self.dev_event(d, d.note, "error")
                 return
-            if ver[0] >= self.target[0] and (d.key in self.attempts or d.key in self.interrupted
-                                             or d.key in self.failed_keys):
+            if d.key in self.forced and not self.a.dry_run:     # forced reflash not finished yet: flash again
+                d.version_raw = raw
+                self._enqueue(d, f"firmware {raw} - forced reflash still pending -> queued for {self.a.target}")
+            elif ver[0] >= self.target[0] and (d.key in self.attempts or d.key in self.interrupted
+                                               or d.key in self.failed_keys):
                 d.state, d.note = DONE, "Update Complete - Unplug Now"      # came back after an interruption
                 d.done_at = now
                 self.completed += 1
@@ -1703,6 +1742,7 @@ class Manager:
             if d.state == FLASHING and not force:
                 return False, "Board Is Flashing - Confirm to Stop the Flash and Evict It"
             d.evicted = True
+            self.forced.discard(key)
             for j in d.jobs:
                 if j.running:
                     j.signal(signal.SIGTERM)
@@ -2094,6 +2134,7 @@ class Manager:
             devices = [{
                 "key": d.key, "ip": d.ip, "mac": d.mac, "state": d.state, "state_label": self.label_of(d),
                 "can_retry": d.state == FAILED,
+                "can_reflash": d.state in self.REFLASHABLE and not self.a.dry_run,
                 "firmware": d.version_raw, "model": d.model, "note": self.note_label(d),
                 "elapsed": self.elapsed(d, now),
                 "tx_bps": d.tx_bps, "peak_bps": d.peak_bps,
@@ -2470,6 +2511,9 @@ class TUI:
                             if d.state == FLASHING else
                             f"Press X Again Within 5 s to Evict {d.name()} (Ignored Until It Leaves and Comes Back)")
                     self.flash_msg = (what, time.time() + 5)
+            elif k in (ord("w"), ord("W")):
+                if rows and self.sel < len(rows):
+                    self.ask_reflash(rows[self.sel].key, rows[self.sel].name())
             elif k in (ord("o"), ord("O")):
                 cards = self.m.connectable()
                 cur = rows[self.sel].key if rows and self.sel < len(rows) else None
@@ -2523,6 +2567,9 @@ class TUI:
                 self.card_sel = max(0, self.card_sel - 1)
             elif k in (10, 13, curses.KEY_ENTER) and cards:
                 self.ssh_shell(cards[min(self.card_sel, len(cards) - 1)])
+            elif k in (ord("w"), ord("W")) and cards:
+                c = cards[min(self.card_sel, len(cards) - 1)]
+                self.ask_reflash(c["key"], f"{c['ip']} ({c['mac']})")
         elif self.view == "completed":
             page = self.scr.getmaxyx()[0] - 4
             if k in (27, ord("q"), ord("c"), ord("Q"), ord("C")):
@@ -2621,6 +2668,20 @@ class TUI:
         else:
             self.footer(" Up/Down: Select | Enter: Edit / Toggle | Left/Right: - / + | Esc: Back | Ctrl+C: Quit")
 
+    def ask_reflash(self, key, name):
+        """W twice within 5 s: force a reflash."""
+        c = getattr(self, "confirm_reflash", None)
+        if c and c[0] == key and time.time() < c[1]:
+            self.confirm_reflash = None
+            ok, msg = self.m.reflash(key, "terminal")
+            self.flash_msg = ((f"Reflash of {name} Queued" if ok else msg), time.time() + 4)
+            if ok:
+                self.view = "dash"
+        else:
+            self.confirm_reflash = (key, time.time() + 5)
+            self.flash_msg = (f"Press W Again Within 5 s to REFLASH {name} (Full NetBoot + Flash, ~10 Min)",
+                              time.time() + 5)
+
     def open_job(self, job):
         self.job, self.view, self.scroll = job, "job", 0
 
@@ -2709,7 +2770,7 @@ class TUI:
             name, bold = EVENT_STYLE.get(level, ("", False))
             self.put(ey + 1 + i, 1, f"{ts}  {msg}", self.color(name, bold) if name else 0)
         self.footer(f" Up/Down: Select | Enter: Open Process | R: {'Cancel Restart' if self.m.restart_pending else 'Restart Dashboard'} | "
-                    "1-6 or Left/Right: Switch Tab | T: TFTP Server | X: Evict | F: Retry Failed | Ctrl+C: Quit")
+                    "1-6 or Left/Right: Switch Tab | T: TFTP Server | X: Evict | F: Retry Failed | W: Reflash | Ctrl+C: Quit")
 
     def draw_progress(self, y, x, pct, state, attr=0):
         """12-cell bar in the NEAT spectrum + percentage (18 columns)."""
@@ -2839,7 +2900,7 @@ class TUI:
         h = self.scr.getmaxyx()[0]
         if self.flash_msg and time.time() < self.flash_msg[1]:
             self.put(h - 2, 2, self.flash_msg[0], self.color("yellow", True))
-        self.footer(" Up/Down: Select | Enter: Open SSH | 1-6 or Left/Right: Switch Tab | Esc: Boards | Ctrl+C: Quit")
+        self.footer(" Up/Down: Select | Enter: Open SSH | W: Reflash | 1-6 or Left/Right: Switch Tab | Esc: Boards | Ctrl+C: Quit")
 
     def draw_completed(self):
         h, w = self.scr.getmaxyx()

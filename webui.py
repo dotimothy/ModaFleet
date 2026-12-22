@@ -135,6 +135,12 @@ def create_app(mgr):
         ok, msg = mgr.retry(str(data.get("key", "")), source="web")
         return jsonify({"ok": ok, "error": None if ok else msg}), (200 if ok else 409)
 
+    @app.post("/api/devices/reflash")
+    def reflash_device():
+        data = request.get_json(silent=True) or {}
+        ok, msg = mgr.reflash(str(data.get("key", "")), source="web")
+        return jsonify({"ok": ok, "error": None if ok else msg}), (200 if ok else 409)
+
     @app.get("/api/completed")
     def completed():
         return jsonify({"rows": mgr.history.newest(), "today": mgr.history.today()})
