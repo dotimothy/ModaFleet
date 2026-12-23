@@ -32,6 +32,8 @@ SCHEDULE = [
     {"t": 19, "ip": "10.42.0.2", "mac": "94:18:65:7f:2f:91", "fw": None},          # a NETGEAR switch
     {"t": 24, "ip": "10.42.0.24", "mac": "68:e1:54:07:23:3c", "fw": "2.1.3_master_B1741"},
 ]
+if os.environ.get("MODAFLEET_DEMO_BADMAC"):     # a board whose MAC was mis-programmed (not SiMa.ai's 68:e1:54)
+    SCHEDULE[-1]["mac"] = "68:51:54:07:23:3c"
 UNPLUG_AFTER_DONE = float(os.environ.get("MODAFLEET_DEMO_UNPLUG", 14))   # a person walks over and unplugs the board
 TARGET_FW = "3.0.1_master_B2798"
 FLASH_S = {"netboot": 11, "upload": 12, "write": 14, "verify": 7}    # simulated phase lengths

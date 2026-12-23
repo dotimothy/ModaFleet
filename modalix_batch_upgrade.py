@@ -1314,6 +1314,7 @@ class Manager:
         self.completed = 0
         self.failed_keys = set()         # boards whose last attempt failed (cleared once they complete)
         self.forced = set()              # boards with a forced reflash pending: flashed even when already on 3.x
+        self.vouched = set()             # MAC outside the prefixes, but SSH showed a Modalix: treated as a board
         self.attempts = {}               # key -> automatic retries used
         self.online = {}                 # key -> (ip, last time it answered), including evicted boards
         self.others = {}                 # key -> dict(ip, mac, vendor, reason, seen): not a Modalix, ignored
@@ -1536,6 +1537,25 @@ class Manager:
         return "ready" if os.path.exists(self.assets_path) else "preparing images..."
 
     # ---------------------------------------------------------------- probing
+    def _vouch(self, key, ip, mac):
+        """Unknown-vendor MAC: is it a Modalix anyway? (Runs in the pool, never under the lock.)"""
+        r = ssh_probe(ip, self.a.user, self.a.password) if port_open(ip) else None
+        with self.lock:
+            o = self.others.get(key)
+            if o is None:
+                return
+            if r and r["ok"] and r["buildinfo"] and "modalix" in (r["buildinfo"] + r["model"]).lower():
+                self.vouched.add(key)
+                del self.others[key]           # the next scan lists it as a board
+                self.event(f"{ip} ({mac}): MAC Is Not a SiMa.ai Address, but SSH Shows a Modalix - Checking It as a "
+                           f"Board. Its MAC Is Probably Mis-Programmed (SiMa.ai Boards Start With 68:e1:54)", "warn")
+            elif r is None or not r["ok"]:
+                o["reason"] = "MAC Vendor Unknown - " + ("No SSH" if r is None else "SSH Login Failed")
+                o["next_vouch"] = time.time() + 30          # may still be booting: look again soon
+            else:
+                o["reason"], o["sticky"] = "MAC Vendor Unknown - SSH Works but It Is Not a Modalix", True
+                self.event(f"{ip} ({mac}): Not a Modalix (Unknown Vendor) - Ignored", "info")
+
     def _probe(self, d):
         """Is SSH up? Runs in the pool: a board that does not answer must never hold the lock (it would stall
         the dashboards and the web terminals for up to 1.5 s on every scan)."""
@@ -1819,7 +1839,7 @@ class Manager:
             for ip, mac in found.items():
                 key = mac or ip
                 o = self.others.get(key)
-                allowed = mac_allowed(mac, self.a.mac_prefixes)
+                allowed = mac_allowed(mac, self.a.mac_prefixes) or key in self.vouched
                 if not allowed or (o and o["sticky"]):
                     d = self.devices.get(key)
                     if d is not None and d.state not in STICKY:      # filter changed while it was listed
@@ -1830,8 +1850,15 @@ class Manager:
                             vendor = mac_vendor(mac)
                             o = self.others[key] = {"ip": ip, "mac": mac, "vendor": vendor, "sticky": False,
                                                     "reason": f"MAC Vendor {vendor or 'Unknown'} - Not SiMa.ai"}
-                            self.event(f"{ip} ({mac}): Not a Modalix ({vendor or 'Unknown Vendor'}) - Ignored", "info")
+                            if vendor:
+                                self.event(f"{ip} ({mac}): Not a Modalix ({vendor}) - Ignored", "info")
+                            else:
+                                o["reason"] = "MAC Vendor Unknown - Checking Over SSH..."
                         o["ip"], o["seen"] = ip, now
+                        # a MAC no vendor owns may be a Modalix with a mis-programmed MAC: look over SSH
+                        if not o["vendor"] and not o["sticky"] and now >= o.get("next_vouch", 0):
+                            o["next_vouch"] = now + 3600
+                            self.pool.submit(self._vouch, key, ip, mac)
                         continue
                 if o is not None and not o["sticky"]:
                     del self.others[key]                         # the filter now lets it through

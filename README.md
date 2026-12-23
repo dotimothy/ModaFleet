@@ -196,6 +196,7 @@ All next to the script, and all ignored by git:
 | *Failed* after retries | Open its process (Boards → click the row) to see the error, power-cycle the board, then Retry |
 | A flash sits at the same % for minutes | The board probably reset mid-write and the SSH session hung. After `--stall-timeout` (5 min) it is stopped and retried by itself; the retry goes straight to the eMMC write if the board is still in NetBoot. If it keeps happening on one board, check its power supply and cable |
 | A board says 3.0.1 but misbehaves | Reflash it: a full NetBoot + flash from scratch, whatever it runs now |
+| A board is listed under *Other Devices* with *MAC Vendor Unknown* | Its MAC is not a SiMa.ai address (68:e1:54), e.g. mis-programmed. Unknown-vendor devices are checked over SSH anyway and moved to Boards when `/etc/buildinfo` says Modalix. *No SSH* / *SSH Login Failed* means the check could not log in yet (it retries every 30 s) |
 | A device that isn't a board shows up | It is under *Other Devices* if its MAC isn't SiMa.ai's. Otherwise Evict it, or set `--mac-prefixes` |
 | Slow image copies | Check the *Link* column and the Network tab: the host and every board should be on 1 Gb/s |
 | Quit by accident during a flash | Start again and power-cycle the board: a board left in NetBoot is recovered automatically |
